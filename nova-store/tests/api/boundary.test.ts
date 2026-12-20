@@ -12,6 +12,7 @@ describe("server-only and browser-safe module boundaries", () => {
     it.each([
         "lib/config/server-env.ts",
         "lib/api/server/client.ts",
+        "lib/api/server/catalog.ts",
         "lib/api/bff/cookies.ts",
         "lib/api/bff/auth.ts",
         "lib/api/bff/auth-errors.ts",

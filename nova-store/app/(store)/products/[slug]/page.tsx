@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ProductDetail } from "@/features/products/components/product-detail";
-import { getNovaApiClient } from "@/lib/api/server/client";
+import { getProductListing, getPublicCategory, getPublicProduct } from "@/lib/api/server/catalog";
 import { ApiError } from "@/lib/api/errors";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -20,11 +20,7 @@ export default async function ProductPage({ params }: Props) {
     // Product cards use the product ID because the public API looks products up by ID.
     let product: ApiSchemas["Product"];
     try {
-        const response = await getNovaApiClient().get<ApiSchemas["ProductResponse"]>(
-            `/products/${encodeURIComponent(slug)}`,
-            { next: { revalidate: 60 } },
-        );
-        product = response.data.data;
+        product = await getPublicProduct(slug);
     } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
             notFound();
@@ -40,28 +36,21 @@ export default async function ProductPage({ params }: Props) {
         );
     }
 
-    const api = getNovaApiClient();
     const [categoryResult, relatedResult] = await Promise.allSettled([
-        api.get<ApiSchemas["CategoryResponse"]>(
-            `/categories/${encodeURIComponent(product.categoryId)}`,
-            { next: { revalidate: 300 } },
-        ),
-        api.get<ApiSchemas["ProductListResponse"]>("/products", {
-            query: {
-                page: 1,
-                limit: 9,
-                sort: "newest",
-                categoryId: product.categoryId,
-            },
-            next: { revalidate: 60 },
+        getPublicCategory(product.categoryId),
+        getProductListing({
+            page: 1,
+            limit: 9,
+            sort: "newest",
+            categoryId: product.categoryId,
         }),
     ]);
 
     const category = categoryResult.status === "fulfilled"
-        ? categoryResult.value.data.data
+        ? categoryResult.value
         : undefined;
     const relatedProducts = relatedResult.status === "fulfilled"
-        ? relatedResult.value.data.data.filter((relatedProduct) => relatedProduct.id !== product.id)
+        ? relatedResult.value.data.filter((relatedProduct) => relatedProduct.id !== product.id)
         : [];
 
     return (

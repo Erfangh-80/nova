@@ -21,7 +21,7 @@ export function ProductDetail({
     const inStock = product.stock > 0;
 
     return (
-        <main className="storefront-blue min-h-screen bg-background">
+        <main className="min-h-screen bg-background">
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
                 <nav
                     aria-label="مسیر صفحه"
@@ -37,7 +37,7 @@ export function ProductDetail({
                 </nav>
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
-                    <section aria-label="تصویر محصول" className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-blue-50 via-background to-slate-100 p-3 sm:p-5">
+                    <section aria-label="تصویر محصول" className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/5 via-background to-muted p-3 sm:p-5">
                         <ProductImageFallback className="aspect-square w-full rounded-2xl border border-white/70 sm:rounded-[1.35rem]" />
                     </section>
 

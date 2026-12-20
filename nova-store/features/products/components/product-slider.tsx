@@ -1,34 +1,21 @@
 import Link from "next/link";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 
 import { ProductCard } from "@/features/products/components/product-card";
 import type { ApiSchemas } from "@/lib/api/types";
-import type { ProductSort } from "@/features/products/types/product-list-filters";
 import { ProductSliderTrack } from "./product-slider-track";
 
 type Product = ApiSchemas["Product"];
 type Category = ApiSchemas["Category"];
 
-const sortLinks: Array<[ProductSort, string]> = [
-    ["newest", "جدیدترین"],
-    ["price_asc", "ارزان‌ترین"],
-    ["price_desc", "گران‌ترین"],
-];
-
-const sortHeadings: Record<ProductSort, string> = {
-    newest: "جدیدترین محصولات",
-    price_asc: "محصولات ارزان‌تر",
-    price_desc: "محصولات گران‌تر",
-};
-
 type Props = {
     products: Product[];
     hasError?: boolean;
     categories?: Category[];
-    sort?: ProductSort;
-    title?: string;
-    showSortOptions?: boolean;
+    title: string;
+    eyebrow?: string;
+    description?: string;
+    emptyMessage?: string;
     seeAllHref?: string;
 };
 
@@ -36,87 +23,72 @@ export function ProductSlider({
     products,
     hasError = false,
     categories = [],
-    sort = "newest",
     title,
-    showSortOptions = false,
+    eyebrow = "کاتالوگ NOVA",
+    description,
+    emptyMessage = "محصولی برای نمایش در این بخش پیدا نشد.",
     seeAllHref,
 }: Props) {
     const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
     const heading = (
-        <div>
-            <p className="mb-1 text-xs font-semibold text-primary sm:text-sm">
-                از فروشگاه NOVA
+        <div className="min-w-0">
+            <p className="mb-1.5 text-[11px] font-bold text-primary sm:text-xs">
+                {eyebrow}
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <h2 className="text-lg font-black sm:text-2xl">
-                    {title ?? sortHeadings[sort]}
+                <h2 className="text-lg font-black leading-7 sm:text-2xl">
+                    {title}
                 </h2>
                 {seeAllHref ? (
                     <Link
                         href={seeAllHref}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline sm:text-sm"
+                        className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-primary transition-colors hover:text-primary/75 sm:text-sm"
                     >
-                        مشاهده همه
+                        همهٔ محصولات
                         <ArrowLeft aria-hidden="true" className="size-4" />
                     </Link>
                 ) : null}
             </div>
-            {showSortOptions ? (
-                <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="مرتب‌سازی محصولات صفحه اصلی">
-                    <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-                        مرتب‌سازی:
-                    </span>
-                    {sortLinks.map(([sortOption, label]) => (
-                        <Link
-                            key={sortOption}
-                            href={`/?homeSort=${sortOption}`}
-                            aria-current={sortOption === sort ? "page" : undefined}
-                            className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition ${
-                                sortOption === sort
-                                    ? "border-primary bg-primary text-primary-foreground"
-                                    : "border-border bg-background text-muted-foreground hover:border-primary hover:text-primary"
-                            }`}
-                        >
-                            {label}
-                        </Link>
-                    ))}
-                </nav>
+            {description ? (
+                <p className="mt-1.5 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
+                    {description}
+                </p>
             ) : null}
         </div>
     );
 
     if (hasError || products.length === 0) {
         return (
-            <section aria-label={title ?? sortHeadings[sort]} className="rounded-2xl border border-border bg-card p-6">
-                {heading}
-                <p role={hasError ? "status" : undefined} className="py-10 text-center text-sm text-muted-foreground">
-                    {hasError
-                        ? "دریافت محصولات در حال حاضر ممکن نیست."
-                        : "محصولی برای نمایش وجود ندارد."}
+            <section aria-label={title} className="rounded-3xl border border-border bg-card p-4 sm:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    {heading}
+                </div>
+                <p
+                    role={hasError ? "status" : undefined}
+                    className="mt-5 rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-sm leading-7 text-muted-foreground"
+                >
+                    {hasError ? "دریافت محصولات در حال حاضر ممکن نیست." : emptyMessage}
                 </p>
             </section>
         );
     }
 
-    const cards: ReactNode[] = products.map((product) => (
-        <ProductCard
-            key={product.id}
-            product={product}
-            categoryName={categoryNames.get(product.categoryId)}
-            variant="slider"
-        />
-    ));
-
     return (
-        <section aria-label={title ?? sortHeadings[sort]}>
+        <section aria-label={title}>
             <ProductSliderTrack
                 itemCount={products.length}
                 itemKey={products.map((product) => product.id).join("|")}
                 heading={heading}
-                label={title ?? sortHeadings[sort]}
+                label={title}
             >
-                {cards}
+                {products.map((product) => (
+                    <ProductCard
+                        key={product.id}
+                        product={product}
+                        categoryName={categoryNames.get(product.categoryId)}
+                        variant="slider"
+                    />
+                ))}
             </ProductSliderTrack>
         </section>
     );

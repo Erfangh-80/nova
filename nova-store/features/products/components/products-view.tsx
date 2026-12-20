@@ -38,7 +38,7 @@ export function ProductsView({
     }
 
     return (
-        <main className="storefront-blue min-h-screen bg-background">
+        <main className="min-h-screen bg-background">
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
                 <nav className="text-sm text-muted-foreground" aria-label="مسیر صفحه">
                     <Link href="/">خانه</Link>

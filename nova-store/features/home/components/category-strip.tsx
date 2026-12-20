@@ -38,7 +38,7 @@ export function CategoryStrip({
     hasError: boolean;
 }) {
     return (
-        <section aria-labelledby="store-categories-heading" className="space-y-4">
+        <section id="store-categories" aria-labelledby="store-categories-heading" className="scroll-mt-32 space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <p className="mb-1 text-xs font-semibold text-primary">دسته‌بندی‌ها</p>

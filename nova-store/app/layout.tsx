@@ -5,10 +5,10 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 
 export const metadata: Metadata = {
   title: {
-    default: "NOVA | فروشگاه لوازم دیجیتال",
+    default: "NOVA | فروشگاه آنلاین",
     template: "%s | NOVA",
   },
-  description: "خرید آنلاین موبایل، لپ‌تاپ و لوازم دیجیتال از فروشگاه NOVA.",
+  description: "مشاهدهٔ دسته‌بندی‌ها و محصولات فروشگاه NOVA.",
 };
 
 export default function RootLayout({

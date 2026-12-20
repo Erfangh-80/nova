@@ -24,7 +24,7 @@ export function ProductCard({
             data-product-slide={isSlider ? "true" : undefined}
             className={`group flex min-w-0 flex-col overflow-hidden border-border bg-card transition duration-200 ${
                 isSlider
-                    ? "w-[78%] shrink-0 snap-start border-l p-3 sm:w-1/2 sm:p-4 lg:w-1/4"
+                    ? "w-[82%] min-h-full shrink-0 snap-start border-l p-3 sm:w-1/2 sm:p-4 lg:w-1/3 xl:w-1/4"
                     : "rounded-2xl border hover:border-primary/25"
             }`}
         >
