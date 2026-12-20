@@ -1,23 +1,35 @@
 import { CategoryStrip } from "@/features/home/components/category-strip";
 import { HeroSection } from "@/features/home/components/hero-section";
-import { ProductSlider } from "@/features/home/components/product-slider";
+import { ProductSlider } from "@/features/products/components/product-slider";
 import { PromoBanners } from "@/features/home/components/promo-banner";
+import { parseProductSort } from "@/features/products/utils/product-list-query";
 import { getNovaApiClient } from "@/lib/api/server/client";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Category = ApiSchemas["Category"];
 type Product = ApiSchemas["Product"];
+type SearchParams = Record<string, string | string[] | undefined>;
 
-export default async function HomePage() {
+type Props = {
+    searchParams?: Promise<SearchParams>;
+};
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+    return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function HomePage({ searchParams }: Props = {}) {
+    const params = searchParams ? await searchParams : {};
+    const sort = parseProductSort(firstValue(params.homeSort));
     const api = getNovaApiClient();
     const [categoriesResult, productsResult] = await Promise.allSettled([
         api.get<ApiSchemas["CategoryListResponse"]>("/categories", {
             query: { page: 1, limit: 100, sort: "newest" },
-            cache: "no-store",
+            next: { revalidate: 60 },
         }),
         api.get<ApiSchemas["ProductListResponse"]>("/products", {
-            query: { page: 1, limit: 8, sort: "newest" },
-            cache: "no-store",
+            query: { page: 1, limit: 8, sort },
+            next: { revalidate: 60 },
         }),
     ]);
 
@@ -31,18 +43,21 @@ export default async function HomePage() {
             : [];
 
     return (
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 lg:px-8">
+        <div className="storefront-blue mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 lg:px-8">
             <HeroSection />
             <CategoryStrip
                 categories={categories}
                 hasError={categoriesResult.status === "rejected"}
             />
-            <PromoBanners />
             <ProductSlider
                 products={products}
                 categories={categories}
                 hasError={productsResult.status === "rejected"}
+                sort={sort}
+                showSortOptions
+                seeAllHref={`/products?sort=${sort}`}
             />
+            <PromoBanners />
         </div>
     );
 }

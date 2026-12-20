@@ -1,47 +1,43 @@
 import Link from "next/link";
-import { ProductCard } from "./product-card";
+import { Search, X } from "lucide-react";
+
+import { ProductFilterSidebar } from "@/features/products/components/product-filter-sidebar";
+import { ProductCard } from "@/features/products/components/product-card";
+import type { ProductListFilters } from "@/features/products/types/product-list-filters";
+import { buildProductListHref } from "@/features/products/utils/product-list-query";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
+type Category = ApiSchemas["Category"];
 type PaginationMeta = ApiSchemas["PaginationMeta"];
-type Sort = "newest" | "price_asc" | "price_desc";
-
-export interface ProductListFilters {
-    search?: string;
-    categoryId?: string;
-    sort: Sort;
-    page: number;
-}
 
 export function ProductsView({
     products,
     meta,
+    categories,
+    categoryError,
     filters,
     error,
 }: {
     products: Product[];
     meta?: PaginationMeta;
+    categories: Category[];
+    categoryError?: boolean;
     filters: ProductListFilters;
     error?: boolean;
 }) {
-    function pageHref(page: number): string {
-        const query = new URLSearchParams();
-        if (filters.search) query.set("search", filters.search);
-        if (filters.categoryId) query.set("categoryId", filters.categoryId);
-        if (filters.sort !== "newest") query.set("sort", filters.sort);
-        query.set("page", String(page));
-        return `/products?${query.toString()}`;
-    }
+    const selectedCategory = categories.find(
+        (category) => category.id === filters.categoryId,
+    );
+    const hasActiveFilters = Boolean(filters.search || filters.categoryId);
+    const totalPages = meta?.totalPages ?? 0;
 
-    function withoutCategoryHref(): string {
-        const query = new URLSearchParams();
-        if (filters.search) query.set("search", filters.search);
-        if (filters.sort !== "newest") query.set("sort", filters.sort);
-        return query.size ? `/products?${query.toString()}` : "/products";
+    function pageHref(page: number): string {
+        return buildProductListHref(filters, { page });
     }
 
     return (
-        <main className="min-h-screen bg-background">
+        <main className="storefront-blue min-h-screen bg-background">
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
                 <nav className="text-sm text-muted-foreground" aria-label="مسیر صفحه">
                     <Link href="/">خانه</Link>
@@ -49,104 +45,167 @@ export function ProductsView({
                     <span className="text-foreground">محصولات</span>
                 </nav>
 
-                <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+                <header className="mt-6 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold sm:text-3xl">
+                        <p className="mb-1 text-xs font-semibold text-primary">کاتالوگ NOVA</p>
+                        <h1 className="text-2xl font-black sm:text-3xl">
                             {filters.search ? "نتایج جست‌وجو" : "همه محصولات"}
                         </h1>
-                        {filters.search ? (
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                جست‌وجو برای: {filters.search}
-                            </p>
-                        ) : (
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                محصولات فروشگاه NOVA
-                            </p>
-                        )}
+
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                        <form action="/products" method="get" className="flex gap-2">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                        <form action="/products" method="get" className="flex min-w-0 gap-2">
                             {filters.categoryId ? (
                                 <input type="hidden" name="categoryId" value={filters.categoryId} />
                             ) : null}
                             <input type="hidden" name="sort" value={filters.sort} />
-                            <input
-                                name="search"
-                                defaultValue={filters.search}
-                                aria-label="جست‌وجوی محصولات"
-                                placeholder="جست‌وجوی نام محصول"
-                                className="h-10 w-48 rounded-xl border border-border bg-background px-3 text-sm"
-                            />
-                            <button className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                            <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                                <span className="sr-only">جست‌وجوی محصولات</span>
+                                <Search aria-hidden="true" className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <input
+                                    name="search"
+                                    type="search"
+                                    maxLength={100}
+                                    defaultValue={filters.search}
+                                    placeholder="نام محصول را جست‌وجو کنید"
+                                    className="h-11 w-full rounded-xl border border-input bg-background pr-10 pl-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
+                                />
+                            </label>
+                            <button className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">
                                 جست‌وجو
                             </button>
                         </form>
-                        <form action="/products" method="get" className="flex items-center gap-2 text-sm text-muted-foreground">
+
+                        <form action="/products" method="get" className="flex items-center gap-2">
                             {filters.search ? <input type="hidden" name="search" value={filters.search} /> : null}
                             {filters.categoryId ? <input type="hidden" name="categoryId" value={filters.categoryId} /> : null}
-                            <label htmlFor="product-sort">مرتب‌سازی</label>
+                            <label htmlFor="product-sort" className="whitespace-nowrap text-sm text-muted-foreground">
+                                مرتب‌سازی
+                            </label>
                             <select
                                 id="product-sort"
                                 name="sort"
                                 defaultValue={filters.sort}
-                                className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                                className="h-11 min-w-36 rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
                             >
                                 <option value="newest">جدیدترین</option>
                                 <option value="price_asc">ارزان‌ترین</option>
                                 <option value="price_desc">گران‌ترین</option>
                             </select>
-                            <button className="h-10 rounded-xl border border-border px-3 text-sm text-foreground hover:bg-muted">
+                            <button className="h-11 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
                                 اعمال
                             </button>
                         </form>
                     </div>
-                </div>
+                </header>
 
-                {error ? (
-                    <div role="status" className="mt-8 rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-                        دریافت محصولات با خطا مواجه شد. لطفاً دوباره تلاش کنید.
-                    </div>
-                ) : products.length === 0 ? (
-                    <div className="mt-8 rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-                        محصولی با این مشخصات پیدا نشد.
-                    </div>
-                ) : (
-                    <>
-                        <div className="mt-8 flex items-center justify-between text-sm text-muted-foreground">
-                            <span>{meta?.total.toLocaleString("fa-IR") ?? products.length.toLocaleString("fa-IR")} محصول</span>
-                            {filters.categoryId ? (
-                                <Link href={withoutCategoryHref()} className="text-primary hover:underline">
-                                    پاک‌کردن فیلتر دسته‌بندی
+                <div className="mt-7 flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-7">
+                    <ProductFilterSidebar
+                        categories={categories}
+                        categoryError={categoryError}
+                        filters={filters}
+                    />
+
+                    <section aria-label="فهرست محصولات" className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+                            <p className="text-sm text-muted-foreground">
+                                <span className="font-bold text-foreground">
+                                    {(meta?.total ?? products.length).toLocaleString("fa-IR")}
+                                </span>{" "}
+                                محصول
+                            </p>
+                            {hasActiveFilters ? (
+                                <Link
+                                    href={buildProductListHref(filters, {
+                                        search: null,
+                                        categoryId: null,
+                                        page: 1,
+                                    })}
+                                    className="text-xs font-semibold text-primary transition hover:underline"
+                                >
+                                    پاک‌کردن همهٔ فیلترها
                                 </Link>
                             ) : null}
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-                            {products.map((product) => (
-                                <ProductCard key={product.id} product={product} />
-                            ))}
-                        </div>
-
-                        {meta && meta.totalPages > 1 ? (
-                            <nav className="mt-8 flex items-center justify-center gap-4" aria-label="صفحه‌بندی محصولات">
-                                {filters.page > 1 ? (
-                                    <Link href={pageHref(filters.page - 1)} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
-                                        صفحهٔ قبل
+                        {hasActiveFilters ? (
+                            <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="فیلترهای فعال">
+                                {filters.search ? (
+                                    <Link
+                                        href={buildProductListHref(filters, { search: null, page: 1 })}
+                                        className="inline-flex min-h-9 items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10"
+                                    >
+                                        <span>جست‌وجو: {filters.search}</span>
+                                        <X aria-hidden="true" className="size-3.5" />
+                                        <span className="sr-only">حذف فیلتر جست‌وجو</span>
                                     </Link>
                                 ) : null}
-                                <span className="text-sm text-muted-foreground">
-                                    صفحهٔ {filters.page.toLocaleString("fa-IR")} از {meta.totalPages.toLocaleString("fa-IR")}
-                                </span>
-                                {filters.page < meta.totalPages ? (
-                                    <Link href={pageHref(filters.page + 1)} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
-                                        صفحهٔ بعد
+                                {filters.categoryId ? (
+                                    <Link
+                                        href={buildProductListHref(filters, { categoryId: null, page: 1 })}
+                                        className="inline-flex min-h-9 items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10"
+                                    >
+                                        <span>دسته: {selectedCategory?.name ?? "دستهٔ انتخاب‌شده"}</span>
+                                        <X aria-hidden="true" className="size-3.5" />
+                                        <span className="sr-only">حذف فیلتر دسته‌بندی</span>
                                     </Link>
                                 ) : null}
-                            </nav>
+                            </div>
                         ) : null}
-                    </>
-                )}
+
+                        {error ? (
+                            <div role="status" className="mt-5 rounded-2xl border border-border bg-card p-10 text-center text-sm leading-7 text-muted-foreground">
+                                دریافت محصولات با خطا مواجه شد. لطفاً کمی بعد دوباره تلاش کنید.
+                            </div>
+                        ) : products.length === 0 ? (
+                            <div className="mt-5 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+                                <h2 className="font-bold">محصولی با این مشخصات پیدا نشد</h2>
+                                <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                                    فیلترها را تغییر دهید یا همهٔ فیلترها را پاک کنید.
+                                </p>
+                                {hasActiveFilters ? (
+                                    <Link
+                                        href={buildProductListHref(filters, {
+                                            search: null,
+                                            categoryId: null,
+                                            page: 1,
+                                        })}
+                                        className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                                    >
+                                        پاک‌کردن فیلترها
+                                    </Link>
+                                ) : null}
+                            </div>
+                        ) : (
+                            <>
+                                <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3 2xl:grid-cols-4">
+                                    {products.map((product) => (
+                                        <ProductCard key={product.id} product={product} />
+                                    ))}
+                                </div>
+
+                                {meta && totalPages > 1 ? (
+                                    <nav className="mt-8 flex flex-wrap items-center justify-center gap-3" aria-label="صفحه‌بندی محصولات">
+                                        {filters.page > 1 ? (
+                                            <Link href={pageHref(filters.page - 1)} className="rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium transition hover:border-primary/40 hover:text-primary">
+                                                صفحهٔ قبل
+                                            </Link>
+                                        ) : null}
+                                        <span className="px-2 text-sm text-muted-foreground">
+                                            صفحهٔ {filters.page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
+                                        </span>
+                                        {filters.page < totalPages ? (
+                                            <Link href={pageHref(filters.page + 1)} className="rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium transition hover:border-primary/40 hover:text-primary">
+                                                صفحهٔ بعد
+                                            </Link>
+                                        ) : null}
+                                    </nav>
+                                ) : null}
+                            </>
+                        )}
+                    </section>
+                </div>
             </div>
         </main>
     );

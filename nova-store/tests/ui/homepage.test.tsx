@@ -72,20 +72,44 @@ describe("homepage API integration and navigation", () => {
 
         expect(get).toHaveBeenCalledWith("/categories", {
             query: { page: 1, limit: 100, sort: "newest" },
-            cache: "no-store",
+            next: { revalidate: 60 },
         });
         expect(get).toHaveBeenCalledWith("/products", {
             query: { page: 1, limit: 8, sort: "newest" },
-            cache: "no-store",
+            next: { revalidate: 60 },
         });
         expect(home).toContain("دستهٔ واقعی");
         expect(home).toContain("محصول واقعی");
+        expect(home.indexOf("جدیدترین محصولات")).toBeLessThan(
+            home.indexOf("پیشنهادهای فروشگاه NOVA"),
+        );
         expect(home).toContain("۱٬۲۵۰٬۰۰۰٫۲۵");
         expect(home).toContain(`/products/${product.id}`);
         expect(home).toContain(`/products?categoryId=${category.id}`);
         expect(home).not.toContain("NOVA Pro");
         expect(home).not.toContain("٪ تخفیف");
         expect(home).not.toContain("امتیاز");
+    });
+
+    it("requests each supported homepage sort from the backend and marks it active in place", async () => {
+        for (const [sort, title] of [
+            ["newest", "جدیدترین محصولات"],
+            ["price_asc", "محصولات ارزان‌تر"],
+            ["price_desc", "محصولات گران‌تر"],
+        ] as const) {
+            const get = setupApi();
+            const home = renderToStaticMarkup(
+                await HomePage({ searchParams: Promise.resolve({ homeSort: sort }) }),
+            );
+
+            expect(get).toHaveBeenCalledWith("/products", {
+                query: { page: 1, limit: 8, sort },
+                next: { revalidate: 60 },
+            });
+            expect(home).toContain(title);
+            expect(home).toContain(`aria-current=\"page\" class=\"rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition border-primary bg-primary text-primary-foreground\" href=\"/?homeSort=${sort}\"`);
+            expect(home).toContain(`href=\"/products?sort=${sort}\"`);
+        }
     });
 
     it("does not invent category or product content for empty API responses", async () => {
