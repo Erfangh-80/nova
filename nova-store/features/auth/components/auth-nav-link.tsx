@@ -11,7 +11,7 @@ export function AuthNavLink() {
     return (
         <Link
             href={user ? "/account" : "/login"}
-            className="hidden h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
+            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:px-4"
         >
             <UserRound className="size-4 shrink-0" />
             <span className="max-w-40 truncate">

@@ -9,15 +9,13 @@ import { clearQueryCache } from "@/lib/query/client";
 import { queryKeys } from "@/lib/query/keys";
 
 export type PublicUser = ApiSchemas["PublicUser"];
-
-type MeResponse = { data: PublicUser };
-type LoginResponse = { data: { user: PublicUser } };
-type RegisterResponse = { data: PublicUser };
+type LoginBffResponse = { data: { user: PublicUser } };
+type MeResponse = ApiSchemas["PublicUserResponse"];
+type RegisterBffResponse = ApiSchemas["PublicUserResponse"];
 
 async function fetchCurrentUser(): Promise<PublicUser | null> {
     try {
-        const response =
-            await getBrowserApiClient().get<MeResponse>("/auth/me");
+        const response = await getBrowserApiClient().get<MeResponse>("/auth/me");
         return response.data.data;
     } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -29,13 +27,15 @@ async function fetchCurrentUser(): Promise<PublicUser | null> {
 }
 
 /**
- * Reads the signed-in user from GET /api/auth/me. The request never contains
- * tokens; the browser sends HttpOnly cookies automatically.
+ * Session state comes only from the BFF. Browser requests include HttpOnly
+ * cookies automatically; token values are never read by this hook.
  */
 export function useSession() {
     return useQuery({
         queryKey: queryKeys.auth.session(),
         queryFn: fetchCurrentUser,
+        staleTime: 0,
+        refetchOnWindowFocus: true,
     });
 }
 
@@ -45,7 +45,7 @@ export function useLogin() {
     return useMutation({
         mutationFn: (credentials: ApiSchemas["LoginRequest"]) =>
             getBrowserApiClient().post<
-                LoginResponse,
+                LoginBffResponse,
                 ApiSchemas["LoginRequest"]
             >("/auth/login", { body: credentials }),
         onSuccess: (response) => {
@@ -62,11 +62,19 @@ export function useRegister() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (credentials: ApiSchemas["RegisterRequest"]) =>
-            getBrowserApiClient().post<
-                RegisterResponse,
+        mutationFn: async (credentials: ApiSchemas["RegisterRequest"]) => {
+            await getBrowserApiClient().post<
+                RegisterBffResponse,
                 ApiSchemas["RegisterRequest"]
-            >("/auth/register", { body: credentials }),
+            >("/auth/register", { body: credentials });
+
+            // Registration intentionally does not create a backend session;
+            // establish one through the existing login BFF route afterward.
+            return getBrowserApiClient().post<
+                LoginBffResponse,
+                ApiSchemas["LoginRequest"]
+            >("/auth/login", { body: credentials });
+        },
         onSuccess: (response) => {
             clearQueryCache(queryClient);
             queryClient.setQueryData(
@@ -80,12 +88,15 @@ export function useRegister() {
 export function useLogout() {
     const queryClient = useQueryClient();
 
+    function clearSession() {
+        clearQueryCache(queryClient);
+        queryClient.setQueryData(queryKeys.auth.session(), null);
+    }
+
     return useMutation({
         mutationFn: () =>
             getBrowserApiClient().post<undefined>("/auth/logout"),
-        onSettled: () => {
-            clearQueryCache(queryClient);
-            queryClient.setQueryData(queryKeys.auth.session(), null);
-        },
+        onMutate: clearSession,
+        onSettled: clearSession,
     });
 }

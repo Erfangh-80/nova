@@ -786,4 +786,40 @@ describe("requestWithAuth helper", () => {
             refreshToken: "refresh-2",
         });
     });
+
+    it("coalesces simultaneous refresh requests for the same refresh cookie", async () => {
+        let refreshCalls = 0;
+        let resourceCalls = 0;
+        const fetchImpl = vi.fn<FetchLike>(async (input, init) => {
+            const url = String(input);
+
+            if (url === "http://api.test/auth/refresh") {
+                refreshCalls += 1;
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                return refreshBackendResponse("shared-access", "shared-refresh");
+            }
+
+            resourceCalls += 1;
+            expect(header(init ?? {}, "authorization")).toBe("Bearer shared-access");
+            return backendJson({ data: { ok: true } });
+        });
+        const client = createApiClient({
+            baseUrl: "http://api.test",
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+        });
+        const makeRequest = () => new Request("http://app.test/api/auth/me", {
+            headers: {
+                cookie: "nova_access_token=expired-token; nova_refresh_token=shared-old-refresh",
+            },
+        });
+
+        const results = await Promise.all([
+            requestWithAuth<{ data: { ok: boolean } }>(makeRequest(), "/users/me", {}, { client }),
+            requestWithAuth<{ data: { ok: boolean } }>(makeRequest(), "/users/me", {}, { client }),
+        ]);
+
+        expect(refreshCalls).toBe(1);
+        expect(resourceCalls).toBe(2);
+        expect(results.every((result) => result.tokens?.refreshToken === "shared-refresh")).toBe(true);
+    });
 });

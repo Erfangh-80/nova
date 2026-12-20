@@ -1,13 +1,20 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { SearchView } from "@/features/search/components/search-view";
-import { products } from "@/features/products/data/products";
+type SearchParams = Record<string, string | string[] | undefined>;
 
-export const metadata: Metadata = {
-    title: "جستجوی محصولات | NOVA",
-    description: "محصولات موردنظرت را در فروشگاه NOVA پیدا کن.",
-};
+export default async function SearchPage({
+    searchParams,
+}: {
+    searchParams: Promise<SearchParams>;
+}) {
+    const params = await searchParams;
+    const rawSearch = params.search ?? params.q;
+    const search = Array.isArray(rawSearch) ? rawSearch[0] : rawSearch;
+    const query = new URLSearchParams();
 
-export default function SearchPage() {
-    return <SearchView products={products.slice(0, 4)} />;
+    if (search?.trim()) {
+        query.set("search", search.trim());
+    }
+
+    redirect(query.size ? `/products?${query.toString()}` : "/products");
 }
