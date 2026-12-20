@@ -1,144 +1,151 @@
 import Link from "next/link";
 import {
-  Heart,
-  Menu,
-  Search,
-  ShoppingCart,
+    ArrowDown,
+    ArrowLeft,
+    Menu,
+    Search,
+    ShoppingCart,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AuthNavLink } from "@/features/auth/components/auth-nav-link";
+import { getPublicCategories } from "@/lib/api/server/catalog";
+import type { ApiSchemas } from "@/lib/api/types";
 
-const navigation = [
-  { label: "خانه", href: "/" },
-  { label: "محصولات", href: "/products" },
-  { label: "جدیدترین محصولات", href: "/products?sort=newest" },
-  { label: "ارزان‌ترین محصولات", href: "/products?sort=price_asc" },
-];
+type Category = ApiSchemas["Category"];
 
-export function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background shadow-sm">
-      {/* ردیف اول */}
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-3 sm:gap-4 sm:px-6 lg:px-8">
-        <details className="relative shrink-0 md:hidden">
-          <summary
-            aria-label="باز کردن منو"
-            className="flex size-10 cursor-pointer list-none items-center justify-center rounded-xl transition-colors hover:bg-muted [&::-webkit-details-marker]:hidden"
-          >
-            <Menu className="size-5" />
-          </summary>
-          <nav
-            aria-label="منوی موبایل"
-            className="absolute right-0 top-12 z-50 flex min-w-44 flex-col rounded-xl border border-border bg-background p-2 shadow-lg"
-          >
-            <Link href="/" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">خانه</Link>
-            <Link href="/products" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">همه محصولات</Link>
-            <Link href="/products?sort=newest" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">جدیدترین محصولات</Link>
-            <Link href="/cart" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">سبد خرید</Link>
-          </nav>
-        </details>
+function CategoryLinks({ categories }: { categories: Category[] }) {
+    if (categories.length === 0) {
+        return <Link href="/products" className="block rounded-lg px-3 py-2.5 text-sm hover:bg-muted">همهٔ محصولات</Link>;
+    }
 
+    return categories.map((category) => (
         <Link
-          href="/"
-          aria-label="NOVA"
-          className="flex shrink-0 items-center gap-2"
+            key={category.id}
+            href={`/products?categoryId=${encodeURIComponent(category.id)}`}
+            className="block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <ShoppingCart className="size-5" />
-          </span>
-          <span className="text-xl font-black sm:text-2xl">NOVA</span>
+            {category.name}
         </Link>
+    ));
+}
 
-        <form
-          action="/products"
-          method="get"
-          className="relative mx-auto hidden w-full max-w-2xl md:block"
-        >
-          <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+export async function SiteHeader() {
+    let categories: Category[] = [];
+    try {
+        const result = await getPublicCategories({
+            page: 1,
+            limit: 100,
+            sort: "name_asc",
+            parentId: "null",
+        });
+        categories = result.data;
+    } catch {
+        // Keep store navigation usable when public catalog data is temporarily unavailable.
+    }
 
-          <Input
-            name="search"
-            placeholder="جست‌وجوی نام محصول..."
-            aria-label="جست‌وجوی محصولات"
-            className="h-11 border-transparent bg-muted/70 pr-10"
-          />
+    const visibleCategories = categories.slice(0, 4);
 
-          <Button
-            type="submit"
-            size="icon"
-            variant="ghost"
-            className="absolute left-1 top-1/2 size-9 -translate-y-1/2"
-            aria-label="جست‌وجو"
-          >
-            <Search className="size-4" />
-          </Button>
-        </form>
+    return (
+        <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90">
+            <div className="border-b border-border bg-muted/60">
+                <div className="mx-auto flex min-h-8 max-w-7xl items-center justify-between gap-3 px-4 text-[11px] text-muted-foreground sm:px-6 lg:px-8">
+                    <span className="font-medium">فروشگاه آنلاین NOVA</span>
+                    <Link href="/products" className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-primary">
+                        مشاهدهٔ کاتالوگ محصولات
+                        <ArrowLeft aria-hidden="true" className="size-3" />
+                    </Link>
+                </div>
+            </div>
 
-        {/* Actions */}
-        <div className="mr-auto flex shrink-0 items-center gap-2 md:mr-0">
-          <ThemeToggle />
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-x-8 lg:px-8 lg:py-4">
+                <Link href="/" aria-label="صفحهٔ اصلی NOVA" className="order-1 inline-flex shrink-0 items-center gap-2.5">
+                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground sm:size-12">
+                        <ShoppingCart aria-hidden="true" className="size-[21px]" />
+                    </span>
+                    <span>
+                        <span className="block text-xl font-black leading-none tracking-tight sm:text-2xl">NOVA</span>
+                        <span className="mt-1 hidden text-[10px] font-medium text-muted-foreground sm:block">فروشگاه آنلاین</span>
+                    </span>
+                </Link>
 
-          <AuthNavLink />
+                <form action="/products" method="get" role="search" className="order-3 relative basis-full lg:order-2 lg:mx-5 lg:min-w-48 lg:flex-1 lg:basis-auto">
+                    <label htmlFor="store-search" className="sr-only">جست‌وجو در محصولات</label>
+                    <Search aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+                    <input
+                        id="store-search"
+                        type="search"
+                        name="search"
+                        maxLength={100}
+                        placeholder="نام محصول یا چیزی که دنبالش هستید..."
+                        className="h-12 w-full rounded-2xl border border-input bg-muted/50 pr-11 pl-14 text-sm outline-none transition-colors placeholder:text-muted-foreground/80 focus:border-primary/50 focus:bg-background focus:ring-3 focus:ring-primary/10"
+                    />
+                    <button type="submit" aria-label="جست‌وجو" className="absolute left-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-xl text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                        <ArrowLeft aria-hidden="true" className="size-4" />
+                    </button>
+                </form>
 
-          <Link
-            href="/cart"
-            aria-label="سبد خرید"
-            className="relative inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <ShoppingCart className="size-4 shrink-0" />
-            <span className="hidden sm:inline">سبد خرید</span>
-          </Link>
+                <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
+                    <div className="hidden lg:block"><ThemeToggle /></div>
+                    <AuthNavLink compact />
+                    <Link
+                        href="/cart"
+                        aria-label="سبد خرید"
+                        className="inline-flex size-11 items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:w-auto sm:px-3"
+                    >
+                        <ShoppingCart aria-hidden="true" className="size-[18px] shrink-0" />
+                        <span className="hidden text-sm font-semibold sm:inline">سبد خرید</span>
+                    </Link>
+                </div>
+            </div>
 
-          <Link
-            href="/account/wishlist"
-            aria-label="علاقه‌مندی‌ها"
-            className="hidden size-10 items-center justify-center rounded-xl transition-colors hover:bg-muted lg:inline-flex"
-          >
-            <Heart className="size-5" />
-          </Link>
-        </div>
-      </div>
+            <nav aria-label="ناوبری فروشگاه" className="border-t border-border bg-background">
+                <div className="mx-auto hidden min-h-12 max-w-7xl items-center gap-1 px-4 sm:px-6 md:flex lg:px-8">
+                    <Link href="/" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">خانه</Link>
+                    <Link href="/products" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">همهٔ محصولات</Link>
+                    <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+                    {visibleCategories.map((category) => (
+                        <Link
+                            key={category.id}
+                            href={`/products?categoryId=${encodeURIComponent(category.id)}`}
+                            className="hidden min-h-10 max-w-40 shrink-0 items-center truncate rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 lg:inline-flex"
+                        >
+                            {category.name}
+                        </Link>
+                    ))}
+                    {categories.length > 0 ? (
+                        <details className="group relative shrink-0">
+                            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+                                دسته‌بندی‌ها
+                                <ArrowDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
+                            </summary>
+                            <div className="absolute right-0 top-full z-50 mt-1 grid max-h-[min(65vh,28rem)] min-w-56 grid-cols-1 overflow-y-auto rounded-2xl border border-border bg-background p-2 sm:min-w-72 sm:grid-cols-2">
+                                <CategoryLinks categories={categories} />
+                            </div>
+                        </details>
+                    ) : null}
+                    <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+                    <Link href="/products?sort=newest" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">جدیدترین‌ها</Link>
+                    <Link href="/products?sort=price_asc" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">ارزان‌ترها</Link>
+                </div>
 
-      {/* جست‌وجوی موبایل */}
-      <div className="border-t border-border md:hidden">
-        <form action="/products" method="get" className="relative px-3 py-2 sm:px-6">
-          <Search className="absolute right-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-          <Input
-            name="search"
-            placeholder="جست‌وجوی محصولات..."
-            aria-label="جست‌وجوی محصولات"
-            className="h-10 bg-muted/60 pr-10"
-          />
-        </form>
-      </div>
-
-      {/* نوار منوی قرمز */}
-      <nav
-        aria-label="منوی اصلی"
-        className="bg-primary text-primary-foreground"
-      >
-        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:gap-2 sm:px-6 lg:px-8">
-          {navigation.map((item, index) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition hover:bg-black/10 sm:px-4 sm:text-sm ${
-                index === 0 ? "bg-black/15" : ""
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-
-          <span className="mr-auto hidden shrink-0 px-3 text-xs lg:block">
-            خرید مطمئن از فروشگاه NOVA
-          </span>
-        </div>
-      </nav>
-    </header>
-  );
+                <div className="mx-auto flex min-h-12 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:hidden lg:px-8">
+                    <details className="group relative">
+                        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted active:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+                            <Menu aria-hidden="true" className="size-4" />
+                            دسته‌بندی‌ها
+                            <ArrowDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="absolute right-0 top-full z-50 mt-1 max-h-[70vh] min-w-60 overflow-y-auto rounded-2xl border border-border bg-background p-2">
+                            <CategoryLinks categories={categories} />
+                        </div>
+                    </details>
+                    <div className="flex items-center gap-1">
+                        <Link href="/products" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">محصولات</Link>
+                        <Link href="/products?sort=newest" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">تازه‌ها</Link>
+                    </div>
+                </div>
+            </nav>
+        </header>
+    );
 }

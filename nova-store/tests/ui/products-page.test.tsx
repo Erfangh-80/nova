@@ -2,10 +2,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiSchemas } from "@/lib/api/types";
 
-const mocks = vi.hoisted(() => ({ getNovaApiClient: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    getProductListing: vi.fn(),
+    getPublicCategories: vi.fn(),
+}));
 
-vi.mock("@/lib/api/server/client", () => ({
-    getNovaApiClient: mocks.getNovaApiClient,
+vi.mock("@/lib/api/server/catalog", () => ({
+    getProductListing: mocks.getProductListing,
+    getPublicCategories: mocks.getPublicCategories,
+}));
+
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ push: vi.fn() }),
 }));
 
 import ProductsPage from "@/app/(store)/products/page";
@@ -35,22 +43,19 @@ const product = {
 } satisfies ApiSchemas["Product"];
 
 function setupApi() {
-    const get = vi.fn(async (path: string) => {
-        if (path === "/products") {
-            return { data: { data: [product], meta: { page: 3, limit: 20, total: 1, totalPages: 1 } } };
-        }
-        if (path === "/categories") {
-            return { data: { data: [category], meta: { page: 1, limit: 100, total: 1, totalPages: 1 } } };
-        }
-        throw new Error(`Unexpected endpoint ${path}`);
+    mocks.getProductListing.mockResolvedValue({
+        data: [product],
+        meta: { page: 3, limit: 20, total: 1, totalPages: 1 },
     });
-    mocks.getNovaApiClient.mockReturnValue({ get });
-    return get;
+    mocks.getPublicCategories.mockResolvedValue({
+        data: [category],
+        meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    });
 }
 
 describe("product listing server page", () => {
-    it("validates URL filters and requests the matching API page", async () => {
-        const get = setupApi();
+    it("validates URL filters and requests the exact cached API query", async () => {
+        setupApi();
         const markup = renderToStaticMarkup(await ProductsPage({
             searchParams: Promise.resolve({
                 search: "  kettle  ",
@@ -60,23 +65,21 @@ describe("product listing server page", () => {
             }),
         }));
 
-        expect(get).toHaveBeenCalledWith("/products", {
-            query: {
-                page: 3,
-                limit: 20,
-                sort: "price_asc",
-                search: "kettle",
-                categoryId: category.id,
-            },
-            next: { revalidate: 60 },
+        expect(mocks.getProductListing).toHaveBeenCalledWith({
+            page: 3,
+            limit: 20,
+            sort: "price_asc",
+            search: "kettle",
+            categoryId: category.id,
         });
+        expect(mocks.getPublicCategories).toHaveBeenCalledWith({ page: 1, limit: 100, sort: "name_asc" });
         expect(markup).toContain("value=\"kettle\"");
         expect(markup).toContain("دسته: خانه و آشپزخانه");
         expect(markup).toContain("aria-label=\"فیلترهای فعال\"");
     });
 
     it("ignores unsupported sort and malformed filters instead of forwarding them", async () => {
-        const get = setupApi();
+        setupApi();
         const markup = renderToStaticMarkup(await ProductsPage({
             searchParams: Promise.resolve({
                 search: "x".repeat(101),
@@ -86,10 +89,7 @@ describe("product listing server page", () => {
             }),
         }));
 
-        expect(get).toHaveBeenCalledWith("/products", {
-            query: { page: 1, limit: 20, sort: "newest" },
-            next: { revalidate: 60 },
-        });
+        expect(mocks.getProductListing).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest" });
         expect(markup).not.toContain("aria-label=\"فیلترهای فعال\"");
         expect(markup).not.toContain("x".repeat(101));
     });
