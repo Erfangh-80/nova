@@ -94,15 +94,26 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
     }, []);
 
     const scrollToSlide = useCallback(
-        (index: number) => {
+        (index: number, behavior?: ScrollBehavior) => {
             const track = trackRef.current;
-            if (!track || itemCount < 2) return;
+            if (!track || itemCount < 1) return;
             const slides = track.querySelectorAll<HTMLElement>("[data-product-slide]");
             const nextIndex = (index + itemCount) % itemCount;
-            slides[nextIndex]?.scrollIntoView({
-                behavior: reducedMotion ? "instant" : "smooth",
-                block: "nearest",
-                inline: "start",
+            const slide = slides[nextIndex];
+            if (!slide) return;
+
+            const { rtl } = measureSlider(track);
+            const trackRect = track.getBoundingClientRect();
+            const slideRect = slide.getBoundingClientRect();
+            const horizontalDelta = rtl
+                ? slideRect.right - trackRect.right
+                : slideRect.left - trackRect.left;
+
+            if (Math.abs(horizontalDelta) < 1) return;
+            track.scrollBy({
+                left: horizontalDelta,
+                top: 0,
+                behavior: behavior ?? (reducedMotion ? "instant" : "smooth"),
             });
         },
         [itemCount, reducedMotion],
@@ -164,13 +175,11 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
     }, [itemCount, itemKey, updatePosition]);
 
     useEffect(() => {
-        const track = trackRef.current;
-        if (!track) return;
-        const firstSlide = track.querySelector<HTMLElement>("[data-product-slide]");
-        firstSlide?.scrollIntoView({ behavior: "instant", block: "nearest", inline: "start" });
+        if (!trackRef.current) return;
+        scrollToSlide(0, "instant");
         setActiveIndex(0);
         updatePosition();
-    }, [itemKey, updatePosition]);
+    }, [itemKey, scrollToSlide, updatePosition]);
 
     useEffect(() => {
         if (!canScroll || hovered || interactionPaused || reducedMotion) return;

@@ -88,15 +88,12 @@ function configureBrowser() {
         }
         return rect(0, 0);
     };
-    HTMLElement.prototype.scrollIntoView = function () {
-        if (!this.hasAttribute("data-product-slide")) return;
-        const track = this.parentElement;
-        if (!track) return;
-        const slides = Array.from(track.querySelectorAll<HTMLElement>("[data-product-slide]"));
-        const index = slides.indexOf(this as HTMLElement);
+    HTMLElement.prototype.scrollBy = function (options?: ScrollToOptions | number) {
+        if (!this.hasAttribute("aria-roledescription") || typeof options !== "object" || !options) return;
+        const horizontalDelta = options.left ?? 0;
         const maxOffset = Math.max(0, count * cardWidth - viewportWidth);
-        offset = Math.min(maxOffset, index * cardWidth);
-        track.dispatchEvent(new Event("scroll"));
+        offset = Math.max(0, Math.min(maxOffset, offset + (direction === "rtl" ? -horizontalDelta : horizontalDelta)));
+        this.dispatchEvent(new Event("scroll"));
     };
 }
 
@@ -184,6 +181,8 @@ describe("product slider interactions", () => {
 
     it("autoplays, pauses on hover and manual input, then resumes without duplicate timers", async () => {
         vi.useFakeTimers();
+        const pageScrollIntoView = vi.fn();
+        HTMLElement.prototype.scrollIntoView = pageScrollIntoView;
         const slider = await mountSlider();
         const sliderRoot = slider.track?.parentElement;
         expect(sliderRoot).not.toBeNull();
@@ -195,6 +194,8 @@ describe("product slider interactions", () => {
         });
         expect(offset).toBeGreaterThan(0);
         expect(slider.position()).toBe("۳ / ۵");
+        expect(pageScrollIntoView).not.toHaveBeenCalled();
+        expect(slider.track?.scrollTop).toBe(0);
 
         const offsetOnHover = offset;
         await act(async () => {
