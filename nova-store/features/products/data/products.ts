@@ -1,0 +1,102 @@
+import type { Product } from "../types/product";
+
+export const products: Product[] = [
+    {
+        id: 1,
+        slug: "nova-pro",
+        name: "گوشی موبایل NOVA Pro",
+        brand: "NOVA",
+        category: "موبایل",
+        sku: "NV-PRO-256",
+        description:
+            "گوشی NOVA Pro با طراحی مدرن، نمایشگر باکیفیت و عملکرد قدرتمند، انتخابی مناسب برای استفاده روزمره و حرفه‌ای است.",
+        price: 32900000,
+        oldPrice: 35500000,
+        rating: 4.8,
+        reviewCount: 124,
+        images: [
+            "/images/phone-nova-pro_1788692977.webp",
+            "/images/Cinematic-Smartphone.png",
+        ],
+        colors: [
+            { name: "مشکی", value: "#252525" },
+            { name: "نقره‌ای", value: "#C6C6C6" },
+            { name: "آبی", value: "#647FA3" },
+        ],
+        capacities: ["۱۲۸ گیگابایت", "۲۵۶ گیگابایت", "۵۱۲ گیگابایت"],
+        specifications: [
+            { label: "برند", value: "NOVA" },
+            { label: "نمایشگر", value: "AMOLED" },
+            { label: "حافظه داخلی", value: "۲۵۶ گیگابایت" },
+            { label: "گارانتی", value: "۱۸ ماهه" },
+        ],
+        highlights: [
+            "نمایشگر AMOLED با کیفیت بالا",
+            "دوربین حرفه‌ای چندگانه",
+            "باتری قدرتمند با شارژ سریع",
+            "گارانتی معتبر ۱۸ ماهه",
+        ],
+        inStock: true,
+    },
+    {
+        id: 2,
+        slug: "nova-headphones",
+        name: "هدفون بی‌سیم NOVA",
+        brand: "NOVA",
+        category: "لوازم جانبی",
+        sku: "NV-HP-001",
+        description:
+            "هدفون بی‌سیم NOVA با طراحی ساده و راحت، مناسب استفاده روزمره و گوش دادن به موسیقی است.",
+        price: 2490000,
+        oldPrice: 2990000,
+        rating: 4.6,
+        reviewCount: 86,
+        images: ["/images/headphones_1754835753.webp"],
+        colors: [
+            { name: "سفید", value: "#F5F5F5" },
+            { name: "مشکی", value: "#252525" },
+        ],
+        capacities: [],
+        specifications: [
+            { label: "برند", value: "NOVA" },
+            { label: "نوع اتصال", value: "بی‌سیم" },
+            { label: "گارانتی", value: "۱۸ ماهه" },
+        ],
+        highlights: [
+            "اتصال بی‌سیم",
+            "طراحی سبک و راحت",
+            "مناسب استفاده روزمره",
+            "گارانتی معتبر",
+        ],
+        inStock: true,
+    },
+    {
+        id: 3,
+        slug: "novabook-air",
+        name: "لپ‌تاپ NovaBook Air",
+        brand: "NOVA",
+        category: "لپ‌تاپ",
+        sku: "NV-NB-AIR",
+        description:
+            "NovaBook Air یک لپ‌تاپ سبک با طراحی مینیمال است که برای کار، مطالعه و استفاده روزمره در نظر گرفته شده است.",
+        price: 48900000,
+        oldPrice: 51900000,
+        rating: 4.7,
+        reviewCount: 52,
+        images: ["/images/NovaBook Air_1755351144.webp"],
+        colors: [{ name: "نقره‌ای", value: "#C6C6C6" }],
+        capacities: [],
+        specifications: [
+            { label: "برند", value: "NOVA" },
+            { label: "نوع دستگاه", value: "لپ‌تاپ" },
+            { label: "کاربری", value: "روزمره و کاری" },
+        ],
+        highlights: [
+            "طراحی سبک",
+            "ظاهر مینیمال",
+            "مناسب کار و مطالعه",
+            "گارانتی معتبر",
+        ],
+        inStock: true,
+    },
+];

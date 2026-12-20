@@ -1,0 +1,16 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { Heart, ShoppingBag, Trash2, Star } from "lucide-react";
+const initial = [
+    { id: 1, name: "گوشی موبایل سامسونگ مدل Galaxy A54", brand: "Samsung", price: "۱۰,۲۰۰,۰۰۰", old: "۱۲,۰۰۰,۰۰۰", discount: "۱۵٪", rating: "۴.۸" },
+    { id: 2, name: "هدفون بی‌سیم مدل Studio Pro", brand: "Nova Audio", price: "۲,۴۵۰,۰۰۰", old: "۲,۹۰۰,۰۰۰", discount: "۱۶٪", rating: "۴.۶" },
+    { id: 3, name: "ساعت هوشمند مدل Active", brand: "Nova", price: "۳,۸۰۰,۰۰۰", old: "۴,۲۰۰,۰۰۰", discount: "۱۰٪", rating: "۴.۷" },
+];
+export function WishlistView() {
+    const [items, setItems] = useState(initial);
+    return <div className="space-y-5">
+        <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 sm:flex-row sm:items-center dark:border-white/[0.07] dark:bg-[#171923]"><div><h2 className="text-lg font-extrabold">علاقه‌مندی‌های من</h2><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{items.length} محصول در فهرست شما قرار دارد.</p></div><Link href="/products" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-semibold text-white hover:bg-rose-600"><ShoppingBag size={16} /> مشاهده محصولات</Link></section>
+        {items.length ? <section className="grid gap-3 xl:grid-cols-2">{items.map(item => <article key={item.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 dark:border-white/[0.07] dark:bg-[#171923]"><div className="flex gap-4"><div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-rose-400 dark:bg-white/[0.04]"><Heart size={28} /></div><div className="min-w-0 flex-1"><p className="text-xs text-slate-400">{item.brand}</p><h3 className="mt-1 font-bold leading-6">{item.name}</h3><div className="mt-2 flex items-center gap-1 text-xs text-amber-500"><Star size={13} fill="currentColor" /> {item.rating}</div><div className="mt-3 flex flex-wrap items-center gap-2"><span className="font-extrabold">{item.price} تومان</span><span className="text-xs text-slate-400 line-through">{item.old}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-500 dark:bg-rose-500/10">{item.discount}</span></div></div></div><div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-white/[0.06]"><button onClick={() => setItems(current => current.filter(x => x.id !== item.id))} className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-500"><Trash2 size={15} /> حذف از علاقه‌مندی‌ها</button><button className="inline-flex h-9 items-center gap-2 rounded-lg bg-rose-500 px-3 text-xs font-semibold text-white hover:bg-rose-600"><ShoppingBag size={15} /> افزودن به سبد</button></div></article>)}</section> : <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-white/10 dark:bg-[#171923]"><Heart className="mx-auto text-slate-300" size={32} /><p className="mt-3 font-bold">فهرست علاقه‌مندی‌ها خالی است</p><Link href="/products" className="mt-4 inline-block text-sm font-semibold text-rose-500">مشاهده محصولات</Link></section>}
+    </div>;
+}
