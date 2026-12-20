@@ -24,6 +24,11 @@ export { SessionExpiredError, UnauthenticatedError } from "./auth-errors";
 export const ACCESS_TOKEN_EXPIRY_SKEW_MS = 30_000;
 export const MAX_REFRESH_ATTEMPTS = 1;
 
+// Collapse simultaneous refreshes for the same cookie within this Next.js
+// process. Every waiting Route Handler receives the same rotated token pair
+// and attaches those tokens to its own response cookies.
+const inFlightRefreshes = new Map<string, Promise<AuthTokens>>();
+
 type LoginRequestBody = ApiSchemas["LoginRequest"];
 type RegisterRequestBody = ApiSchemas["RegisterRequest"];
 type PublicUser = ApiSchemas["PublicUser"];
@@ -215,9 +220,9 @@ export async function registerWithBackend(
  * the refresh token and returns a new access token plus a Set-Cookie header.
  * Any failure is treated as an expired session so callers clear cookies.
  */
-export async function refreshWithBackend(
+async function requestRefreshWithBackend(
     refreshToken: string,
-    deps: AuthDependencies = {},
+    deps: AuthDependencies,
 ): Promise<AuthTokens> {
     if (!refreshToken) {
         throw new SessionExpiredError();
@@ -255,9 +260,27 @@ export async function refreshWithBackend(
 }
 
 /**
- * Calls POST /auth/logout as a best effort. It never throws. The caller always
- * clears the local authentication cookies and returns 204.
+ * Coalesces simultaneous refreshes for the same token in this Next.js
+ * process. This covers both explicit refresh Route Handler calls and refreshes
+ * triggered by authenticated BFF requests.
  */
+export function refreshWithBackend(
+    refreshToken: string,
+    deps: AuthDependencies = {},
+): Promise<AuthTokens> {
+    const existing = inFlightRefreshes.get(refreshToken);
+    if (existing) return existing;
+
+    const refresh = requestRefreshWithBackend(refreshToken, deps);
+    inFlightRefreshes.set(refreshToken, refresh);
+
+    return refresh.finally(() => {
+        if (inFlightRefreshes.get(refreshToken) === refresh) {
+            inFlightRefreshes.delete(refreshToken);
+        }
+    });
+}
+
 export async function logoutWithBackend(
     refreshToken: string | undefined,
     deps: AuthDependencies = {},

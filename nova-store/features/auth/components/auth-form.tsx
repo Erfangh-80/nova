@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -48,11 +48,23 @@ function getFormErrorMessage(error: ApiError): string {
         return "اطلاعات وارد شده معتبر نیست.";
     }
 
+    if (error.code === "SESSION_EXPIRED") {
+        return "نشست شما منقضی شده است. دوباره وارد شوید.";
+    }
+
+    if (error.code === "INVALID_ORIGIN") {
+        return "درخواست از مبدأ نامعتبر ارسال شده است. صفحه را تازه‌سازی کنید.";
+    }
+
+    if (error.code === "UPSTREAM_ERROR" || error.status >= 500) {
+        return "سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.";
+    }
+
     if (error.status === 0) {
         return "اتصال به سرور برقرار نشد. دوباره تلاش کنید.";
     }
 
-    return "خطایی رخ داد. دوباره تلاش کنید.";
+    return "ورود یا ثبت‌نام انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.";
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
@@ -63,11 +75,16 @@ export function AuthForm({ mode }: AuthFormProps) {
 
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
     const [formError, setFormError] = useState("");
+    const submissionInFlight = useRef(false);
 
     const isSubmitting = login.isPending || register.isPending;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (submissionInFlight.current || isSubmitting) return;
+        if (!event.currentTarget.reportValidity()) return;
+
+        submissionInFlight.current = true;
         setFieldErrors({});
         setFormError("");
 
@@ -104,6 +121,8 @@ export function AuthForm({ mode }: AuthFormProps) {
             } else {
                 setFormError("خطایی رخ داد. دوباره تلاش کنید.");
             }
+        } finally {
+            submissionInFlight.current = false;
         }
     }
 
@@ -148,6 +167,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                             autoComplete="email"
                             dir="ltr"
                             placeholder="you@example.com"
+                            maxLength={254}
                             required
                             aria-invalid={Boolean(fieldErrors.email)}
                             aria-describedby={
@@ -175,6 +195,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                         isLogin ? "current-password" : "new-password"
                     }
                     minLength={isLogin ? 1 : 8}
+                    maxLength={128}
                     error={fieldErrors.password}
                 />
 

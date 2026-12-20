@@ -1,40 +1,44 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { products } from "@/features/products/data/products";
+
 import { ProductDetail } from "@/features/products/components/product-detail";
+import { getNovaApiClient } from "@/lib/api/server/client";
+import { ApiError } from "@/lib/api/errors";
+import type { ApiSchemas } from "@/lib/api/types";
+
+export const metadata: Metadata = {
+    title: "جزئیات محصول | NOVA",
+};
 
 type Props = {
     params: Promise<{ slug: string }>;
 };
 
-export function generateStaticParams() {
-    return products.map((product) => ({
-        slug: product.slug,
-    }));
-}
-
-export async function generateMetadata({
-    params,
-}: Props): Promise<Metadata> {
-    const { slug } = await params;
-    const product = products.find((item) => item.slug === slug);
-
-    if (!product) {
-        return { title: "محصول پیدا نشد" };
-    }
-
-    return {
-        title: product.name,
-        description: product.description,
-    };
-}
-
 export default async function ProductPage({ params }: Props) {
     const { slug } = await params;
-    const product = products.find((item) => item.slug === slug);
 
-    if (!product) {
-        notFound();
+    // Keep the existing /products/[slug] route shape, but use the backend's
+    // supported product ID lookup. Product links pass the actual ID here.
+    let product: ApiSchemas["Product"];
+    try {
+        const response = await getNovaApiClient().get<ApiSchemas["ProductResponse"]>(
+            `/products/${encodeURIComponent(slug)}`,
+            { cache: "no-store" },
+        );
+        product = response.data.data;
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+            notFound();
+        }
+
+        return (
+            <main className="min-h-[50vh] px-4 py-16 text-center">
+                <h1 className="text-xl font-bold">دریافت اطلاعات محصول ممکن نیست</h1>
+                <p className="mt-3 text-sm text-muted-foreground">
+                    لطفاً کمی بعد دوباره تلاش کنید.
+                </p>
+            </main>
+        );
     }
 
     return <ProductDetail product={product} />;

@@ -23,15 +23,23 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-border bg-background shadow-sm">
       {/* ردیف اول */}
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-3 sm:gap-4 sm:px-6 lg:px-8">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="shrink-0 md:hidden"
-          aria-label="منو"
-        >
-          <Menu className="size-5" />
-        </Button>
+        <details className="relative shrink-0 md:hidden">
+          <summary
+            aria-label="باز کردن منو"
+            className="flex size-10 cursor-pointer list-none items-center justify-center rounded-xl transition-colors hover:bg-muted [&::-webkit-details-marker]:hidden"
+          >
+            <Menu className="size-5" />
+          </summary>
+          <nav
+            aria-label="منوی موبایل"
+            className="absolute right-0 top-12 z-50 flex min-w-44 flex-col rounded-xl border border-border bg-background p-2 shadow-lg"
+          >
+            <Link href="/" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">خانه</Link>
+            <Link href="/products" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">همه محصولات</Link>
+            <Link href="/products?sort=newest" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">جدیدترین محصولات</Link>
+            <Link href="/cart" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">سبد خرید</Link>
+          </nav>
+        </details>
 
         <Link
           href="/"
@@ -46,6 +54,7 @@ export function SiteHeader() {
 
         <form
           action="/products"
+          method="get"
           className="relative mx-auto hidden w-full max-w-2xl md:block"
         >
           <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -95,7 +104,7 @@ export function SiteHeader() {
 
       {/* جست‌وجوی موبایل */}
       <div className="border-t border-border md:hidden">
-        <form action="/products" className="relative px-3 py-2 sm:px-6">
+        <form action="/products" method="get" className="relative px-3 py-2 sm:px-6">
           <Search className="absolute right-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
           <Input

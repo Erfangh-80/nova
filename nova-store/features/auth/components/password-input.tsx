@@ -13,6 +13,7 @@ type PasswordInputProps = {
     autoComplete?: string;
     required?: boolean;
     minLength?: number;
+    maxLength?: number;
     error?: string;
 };
 
@@ -24,6 +25,7 @@ export function PasswordInput({
     autoComplete = "current-password",
     required = true,
     minLength = 8,
+    maxLength = 128,
     error,
 }: PasswordInputProps) {
     const [visible, setVisible] = useState(false);
@@ -49,6 +51,7 @@ export function PasswordInput({
                     placeholder={placeholder}
                     required={required}
                     minLength={minLength}
+                    maxLength={maxLength}
                     aria-invalid={Boolean(error)}
                     aria-describedby={error ? errorId : undefined}
                     className="h-12 rounded-xl px-10"

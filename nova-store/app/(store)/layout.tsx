@@ -11,7 +11,7 @@ export default function StoreLayout({
     return (
         <>
             <SiteHeader />
-            <main>{children}</main>
+            <div>{children}</div>
             <SiteFooter />
         </>
     );
