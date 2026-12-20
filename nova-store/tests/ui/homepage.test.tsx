@@ -88,6 +88,27 @@ describe("homepage API integration and navigation", () => {
         expect(home).not.toContain("امتیاز");
     });
 
+    it("requests each supported homepage sort from the backend and marks it active in place", async () => {
+        for (const [sort, title] of [
+            ["newest", "جدیدترین محصولات"],
+            ["price_asc", "محصولات ارزان‌تر"],
+            ["price_desc", "محصولات گران‌تر"],
+        ] as const) {
+            const get = setupApi();
+            const home = renderToStaticMarkup(
+                await HomePage({ searchParams: Promise.resolve({ homeSort: sort }) }),
+            );
+
+            expect(get).toHaveBeenCalledWith("/products", {
+                query: { page: 1, limit: 8, sort },
+                cache: "no-store",
+            });
+            expect(home).toContain(title);
+            expect(home).toContain(`aria-current=\"page\" class=\"rounded-lg border px-3 py-2 text-[11px] font-semibold transition sm:text-xs border-primary bg-primary text-primary-foreground\" href=\"/?homeSort=${sort}\"`);
+            expect(home).toContain(`href=\"/products?sort=${sort}\"`);
+        }
+    });
+
     it("does not invent category or product content for empty API responses", async () => {
         setupApi({ categories: [], products: [] });
         const home = renderToStaticMarkup(await HomePage());

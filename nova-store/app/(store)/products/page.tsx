@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
-import { ProductsView, type ProductListFilters } from "@/features/products/components/products-view";
-import type { ApiResponse } from "@/lib/api/client";
+import { ProductsView } from "@/features/products/components/products-view";
+import type { ProductListFilters } from "@/features/products/types/product-list-filters";
 import { getNovaApiClient } from "@/lib/api/server/client";
 import type { ApiSchemas } from "@/lib/api/types";
+import { parseProductSort } from "@/features/products/utils/product-list-query";
 
 export const metadata: Metadata = {
     title: "همه محصولات",
@@ -25,11 +26,6 @@ function parsePage(value: string | undefined): number {
     return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
-function parseSort(value: string | undefined): ProductListFilters["sort"] {
-    if (value === "price_asc" || value === "price_desc") return value;
-    return "newest";
-}
-
 export default async function ProductsPage({ searchParams }: Props) {
     const params = await searchParams;
     const search = firstValue(params.search)?.trim();
@@ -37,34 +33,36 @@ export default async function ProductsPage({ searchParams }: Props) {
     const filters: ProductListFilters = {
         ...(search ? { search } : {}),
         ...(categoryId ? { categoryId } : {}),
-        sort: parseSort(firstValue(params.sort)),
+        sort: parseProductSort(firstValue(params.sort)),
         page: parsePage(firstValue(params.page)),
     };
 
-    let response: ApiResponse<ApiSchemas["ProductListResponse"]>;
-    try {
-        response = await getNovaApiClient().get<ApiSchemas["ProductListResponse"]>(
-            "/products",
-            {
-                query: {
-                    page: filters.page,
-                    limit: 20,
-                    sort: filters.sort,
-                    ...(filters.search ? { search: filters.search } : {}),
-                    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-                },
-                cache: "no-store",
+    const api = getNovaApiClient();
+    const [productsResult, categoriesResult] = await Promise.allSettled([
+        api.get<ApiSchemas["ProductListResponse"]>("/products", {
+            query: {
+                page: filters.page,
+                limit: 20,
+                sort: filters.sort,
+                ...(filters.search ? { search: filters.search } : {}),
+                ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
             },
-        );
-    } catch {
-        return <ProductsView products={[]} filters={filters} error />;
-    }
+            cache: "no-store",
+        }),
+        api.get<ApiSchemas["CategoryListResponse"]>("/categories", {
+            query: { page: 1, limit: 100, sort: "name_asc" },
+            cache: "no-store",
+        }),
+    ]);
 
     return (
         <ProductsView
-            products={response.data.data}
-            meta={response.data.meta}
+            products={productsResult.status === "fulfilled" ? productsResult.value.data.data : []}
+            meta={productsResult.status === "fulfilled" ? productsResult.value.data.meta : undefined}
+            categories={categoriesResult.status === "fulfilled" ? categoriesResult.value.data.data : []}
+            categoryError={categoriesResult.status === "rejected"}
             filters={filters}
+            error={productsResult.status === "rejected"}
         />
     );
 }

@@ -1,12 +1,15 @@
 import Link from "next/link";
 import {
-    Glasses,
-    Heart,
-    Shirt,
-    ShoppingBag,
-    Sparkles,
-    Tag,
-    Watch,
+    ArrowLeft,
+    Backpack,
+    BookOpen,
+    Cable,
+    CookingPot,
+    Home,
+    Laptop,
+    Lightbulb,
+    Shapes,
+    Smartphone,
     type LucideIcon,
 } from "lucide-react";
 
@@ -14,30 +17,18 @@ import type { ApiSchemas } from "@/lib/api/types";
 
 type Category = ApiSchemas["Category"];
 
-const iconByName: Array<[string[], LucideIcon]> = [
-    [["عینک", "glasses"], Glasses],
-    [["عطر", "perfume"], Sparkles],
-    [["کیف", "bag"], ShoppingBag],
-    [["ساعت", "watch"], Watch],
-    [["عروسک", "toy"], Heart],
-    [["پوشاک", "لباس", "clothing"], Shirt],
-];
-
-const styles = [
-    ["bg-stone-100", "text-stone-800"],
-    ["bg-amber-50", "text-amber-800"],
-    ["bg-orange-50", "text-orange-800"],
-    ["bg-slate-100", "text-slate-800"],
-    ["bg-rose-100", "text-rose-700"],
-    ["bg-violet-100", "text-violet-800"],
-];
-
-function getCategoryIcon(name: string): LucideIcon {
-    const normalized = name.trim().toLocaleLowerCase();
-    return iconByName.find(([terms]) =>
-        terms.some((term) => normalized.includes(term.toLocaleLowerCase())),
-    )?.[1] ?? Tag;
-}
+const categoryIcons: Record<string, LucideIcon> = {
+    "کالای دیجیتال": Shapes,
+    "موبایل و تبلت": Smartphone,
+    "لپ‌تاپ و کامپیوتر": Laptop,
+    "لوازم جانبی دیجیتال": Cable,
+    "خانه و آشپزخانه": Home,
+    "لوازم آشپزخانه": CookingPot,
+    "خانهٔ هوشمند": Lightbulb,
+    "سبک زندگی": Shapes,
+    "کیف، سفر و ورزش": Backpack,
+    "کتاب و نوشت‌افزار": BookOpen,
+};
 
 export function CategoryStrip({
     categories,
@@ -47,38 +38,53 @@ export function CategoryStrip({
     hasError: boolean;
 }) {
     return (
-        <section aria-label="دسته‌بندی‌های فروشگاه">
+        <section aria-labelledby="store-categories-heading" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p className="mb-1 text-xs font-semibold text-primary">دسته‌بندی‌ها</p>
+                    <h2 id="store-categories-heading" className="text-xl font-black sm:text-2xl">
+                        دسته‌بندی‌های فروشگاه
+                    </h2>
+                </div>
+                <span className="text-xs text-muted-foreground sm:text-sm">
+                    از دستهٔ موردنظرتان شروع کنید
+                </span>
+            </div>
+
             {hasError ? (
-                <p role="status" className="rounded-xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
+                <p role="status" className="rounded-2xl border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
                     دریافت دسته‌بندی‌ها در حال حاضر ممکن نیست.
                 </p>
             ) : categories.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+                <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
                     هنوز دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </p>
             ) : (
-                <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4">
-                    {categories.map((category, index) => {
-                        const Icon = getCategoryIcon(category.name);
-                        const [background, color] = styles[index % styles.length]!;
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+                    {categories.map((category) => {
+                        const Icon = categoryIcons[category.name] ?? Shapes;
 
                         return (
                             <Link
                                 key={category.id}
                                 href={`/products?categoryId=${encodeURIComponent(category.id)}`}
-                                className={`group relative flex h-28 min-w-[108px] snap-start flex-col items-center justify-between overflow-hidden rounded-xl border border-border ${background} pt-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md sm:h-32 sm:min-w-0 sm:flex-1`}
+                                aria-label={`مشاهده محصولات دستهٔ ${category.name}`}
+                                className="group flex min-h-36 flex-col rounded-2xl border border-border bg-card p-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:min-h-40 sm:p-4"
                             >
-                                <div className="flex flex-1 items-center justify-center">
-                                    <Icon
-                                        aria-hidden="true"
-                                        className={`size-12 ${color} transition-transform duration-200 group-hover:scale-110 sm:size-14`}
-                                        strokeWidth={1.5}
-                                    />
-                                </div>
-                                <div className="w-full bg-gradient-to-t from-black/70 to-black/0 px-2 pb-2 pt-5 text-center">
-                                    <span className="text-xs font-bold text-white sm:text-sm">
-                                        {category.name}
+                                <div className="flex items-start justify-between gap-2">
+                                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:size-12">
+                                        <Icon aria-hidden="true" className="size-5 sm:size-6" strokeWidth={1.8} />
                                     </span>
+                                    <ArrowLeft aria-hidden="true" className="mt-1 size-4 text-muted-foreground/60 transition duration-200 group-hover:-translate-x-1 group-hover:text-primary" />
+                                </div>
+
+                                <div className="mt-3">
+                                    <h3 className="line-clamp-2 text-sm font-bold leading-6 text-foreground sm:text-[15px]">
+                                        {category.name}
+                                    </h3>
+                                    <p className="mt-1 line-clamp-2 min-h-10 text-[11px] leading-5 text-muted-foreground sm:text-xs">
+                                        {category.description || "مشاهدهٔ محصولات این دسته"}
+                                    </p>
                                 </div>
                             </Link>
                         );

@@ -7,25 +7,34 @@ import { ArrowLeft, ArrowRight, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductImageFallback } from "@/features/products/components/product-image-fallback";
 import { formatPrice } from "@/features/products/utils/format-price";
+import type { ProductSort } from "@/features/products/types/product-list-filters";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
 type Category = ApiSchemas["Category"];
 
-const sortLinks = [
+const sortLinks: Array<[ProductSort, string]> = [
     ["newest", "جدیدترین"],
     ["price_asc", "ارزان‌ترین"],
     ["price_desc", "گران‌ترین"],
-] as const;
+];
+
+const sortHeadings: Record<ProductSort, string> = {
+    newest: "جدیدترین محصولات",
+    price_asc: "محصولات ارزان‌تر",
+    price_desc: "محصولات گران‌تر",
+};
 
 export function ProductSlider({
     products,
     hasError,
     categories,
+    sort,
 }: {
     products: Product[];
     hasError: boolean;
     categories: Category[];
+    sort: ProductSort;
 }) {
     const sliderRef = useRef<HTMLDivElement>(null);
     const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
@@ -50,12 +59,12 @@ export function ProductSlider({
                         از فروشگاه NOVA
                     </p>
                     <h2 id="latest-products-heading" className="text-lg font-black sm:text-2xl">
-                        جدیدترین محصولات
+                        {sortHeadings[sort]}
                     </h2>
                 </div>
 
                 <Link
-                    href="/products?sort=newest"
+                    href={`/products?sort=${sort}`}
                     className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline sm:text-sm"
                 >
                     مشاهده همه
@@ -70,13 +79,13 @@ export function ProductSlider({
                         <span>مرتب‌سازی محصولات:</span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        {sortLinks.map(([sort, label]) => (
+                        {sortLinks.map(([sortOption, label]) => (
                             <Link
-                                key={sort}
-                                href={`/products?sort=${sort}`}
-                                aria-current={sort === "newest" ? "true" : undefined}
+                                key={sortOption}
+                                href={`/?homeSort=${sortOption}`}
+                                aria-current={sortOption === sort ? "page" : undefined}
                                 className={`rounded-lg border px-3 py-2 text-[11px] font-semibold transition sm:text-xs ${
-                                    sort === "newest"
+                                    sortOption === sort
                                         ? "border-primary bg-primary text-primary-foreground"
                                         : "border-border bg-background text-muted-foreground hover:border-primary hover:text-primary"
                                 }`}

@@ -11,7 +11,7 @@ export function ProductCard({ product }: { product: Product }) {
     const productHref = `/products/${encodeURIComponent(product.id)}`;
 
     return (
-        <article className="group min-w-0 overflow-hidden rounded-2xl border border-border bg-card transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg">
             <Link
                 href={productHref}
                 aria-label={`مشاهده ${product.name}`}
@@ -38,7 +38,13 @@ export function ProductCard({ product }: { product: Product }) {
                     </h2>
                 </Link>
 
-                <p className="mt-4 text-sm font-bold sm:text-base">
+                {product.description ? (
+                    <p className="mt-2 line-clamp-2 min-h-10 text-[11px] leading-5 text-muted-foreground">
+                        {product.description}
+                    </p>
+                ) : null}
+
+                <p className="mt-auto pt-4 text-sm font-bold sm:text-base">
                     {formatPrice(product.price)}
                     <span className="mr-1 text-xs font-normal text-muted-foreground">
                         تومان
