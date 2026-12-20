@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { ArrowLeft, BadgeCheck, Barcode, PackageCheck } from "lucide-react";
 
+import { ProductSlider } from "@/features/products/components/product-slider";
 import { ProductImageFallback } from "./product-image-fallback";
 import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
+type Category = ApiSchemas["Category"];
 
-export function ProductDetail({ product }: { product: Product }) {
+export function ProductDetail({
+    product,
+    category,
+    relatedProducts,
+}: {
+    product: Product;
+    category?: Category;
+    relatedProducts: Product[];
+}) {
     const inStock = product.stock > 0;
 
     return (
@@ -41,7 +51,15 @@ export function ProductDetail({ product }: { product: Product }) {
                                 {inStock ? <BadgeCheck aria-hidden="true" className="size-3.5" /> : null}
                                 {inStock ? "موجود در فروشگاه" : "در حال حاضر ناموجود"}
                             </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+                            {category ? (
+                                <Link
+                                    href={`/products?categoryId=${encodeURIComponent(category.id)}`}
+                                    className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/15"
+                                >
+                                    {category.name}
+                                </Link>
+                            ) : null}
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
                                 <Barcode aria-hidden="true" className="size-3.5" />
                                 کد محصول
                                 <bdi dir="ltr" className="font-mono">{product.slug}</bdi>
@@ -100,6 +118,17 @@ export function ProductDetail({ product }: { product: Product }) {
                         </section>
                     </div>
                 </div>
+
+                {relatedProducts.length > 0 ? (
+                    <section className="mt-12 border-t border-border pt-8 sm:mt-16 sm:pt-10" aria-label="محصولات مرتبط">
+                        <ProductSlider
+                            products={relatedProducts}
+                            categories={category ? [category] : []}
+                            title="محصولات مرتبط"
+                            seeAllHref={`/products?categoryId=${encodeURIComponent(product.categoryId)}`}
+                        />
+                    </section>
+                ) : null}
             </div>
         </main>
     );

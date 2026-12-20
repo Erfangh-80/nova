@@ -20,6 +20,8 @@ export interface ApiRequestOptions<TBody = unknown> {
     signal?: AbortSignal;
     credentials?: RequestCredentials;
     cache?: RequestCache;
+    /** Next.js server-fetch caching controls; ignored by standard fetch runtimes. */
+    next?: { revalidate?: number | false; tags?: string[] };
 }
 
 export interface ApiResponse<T> {
@@ -262,6 +264,9 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 
         if (options.cache !== undefined) {
             init.cache = options.cache;
+        }
+        if (options.next !== undefined) {
+            Object.assign(init, { next: options.next });
         }
 
         try {

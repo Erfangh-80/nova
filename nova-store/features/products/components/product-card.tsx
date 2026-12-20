@@ -7,11 +7,24 @@ import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({
+    product,
+    categoryName,
+    variant = "grid",
+}: {
+    product: Product;
+    categoryName?: string;
+    variant?: "grid" | "slider";
+}) {
     const productHref = `/products/${encodeURIComponent(product.id)}`;
+    const isSlider = variant === "slider";
 
     return (
-        <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg">
+        <article className={`group flex min-w-0 flex-col overflow-hidden border-border bg-card transition duration-200 ${
+            isSlider
+                ? "w-[78%] shrink-0 snap-start border-l p-3 sm:w-1/2 sm:p-4 lg:w-1/4"
+                : "rounded-2xl border hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg"
+        }`}>
             <Link
                 href={productHref}
                 aria-label={`مشاهده ${product.name}`}
@@ -21,15 +34,15 @@ export function ProductCard({ product }: { product: Product }) {
             </Link>
 
             <div className="p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-h-6 items-center justify-between gap-2">
+                    {categoryName ? (
+                        <span className="max-w-[60%] truncate rounded-full bg-muted px-2 py-1 text-[10px] text-muted-foreground">
+                            {categoryName}
+                        </span>
+                    ) : <span />}
                     <span className={`rounded-full px-2 py-1 text-[11px] ${product.stock > 0 ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
                         {product.stock > 0 ? "موجود" : "ناموجود"}
                     </span>
-                    {product.stock > 0 ? (
-                        <span className="text-xs text-muted-foreground">
-                            موجودی: {product.stock.toLocaleString("fa-IR")}
-                        </span>
-                    ) : null}
                 </div>
 
                 <Link href={productHref}>
@@ -38,7 +51,7 @@ export function ProductCard({ product }: { product: Product }) {
                     </h2>
                 </Link>
 
-                {product.description ? (
+                {!isSlider && product.description ? (
                     <p className="mt-2 line-clamp-2 min-h-10 text-[11px] leading-5 text-muted-foreground">
                         {product.description}
                     </p>

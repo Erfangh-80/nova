@@ -51,15 +51,7 @@ export function ProductsView({
                         <h1 className="text-2xl font-black sm:text-3xl">
                             {filters.search ? "نتایج جست‌وجو" : "همه محصولات"}
                         </h1>
-                        {filters.search ? (
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                جست‌وجو برای «{filters.search}»
-                            </p>
-                        ) : (
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                محصولات را بر اساس دسته‌بندی، عبارت جست‌وجو یا قیمت مرتب کنید.
-                            </p>
-                        )}
+
                     </div>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

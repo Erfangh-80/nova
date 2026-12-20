@@ -26,10 +26,21 @@ function parsePage(value: string | undefined): number {
     return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
+function parseSearch(value: string | undefined): string | undefined {
+    const search = value?.trim();
+    return search && search.length <= 100 ? search : undefined;
+}
+
+function parseCategoryId(value: string | undefined): string | undefined {
+    return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+        ? value
+        : undefined;
+}
+
 export default async function ProductsPage({ searchParams }: Props) {
     const params = await searchParams;
-    const search = firstValue(params.search)?.trim();
-    const categoryId = firstValue(params.categoryId);
+    const search = parseSearch(firstValue(params.search));
+    const categoryId = parseCategoryId(firstValue(params.categoryId));
     const filters: ProductListFilters = {
         ...(search ? { search } : {}),
         ...(categoryId ? { categoryId } : {}),
@@ -47,11 +58,11 @@ export default async function ProductsPage({ searchParams }: Props) {
                 ...(filters.search ? { search: filters.search } : {}),
                 ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
             },
-            cache: "no-store",
+            next: { revalidate: 60 },
         }),
         api.get<ApiSchemas["CategoryListResponse"]>("/categories", {
             query: { page: 1, limit: 100, sort: "name_asc" },
-            cache: "no-store",
+            next: { revalidate: 300 },
         }),
     ]);
 

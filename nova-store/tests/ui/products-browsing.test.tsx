@@ -127,12 +127,16 @@ describe("product browsing filters and detail presentation", () => {
     });
 
     it("presents only available product details and gracefully handles missing description", () => {
-        const detail = renderToStaticMarkup(<ProductDetail product={product} />);
+        const detail = renderToStaticMarkup(
+            <ProductDetail product={product} category={childCategory} relatedProducts={[]} />,
+        );
         expect(detail).toContain("کتری برقی دماوند");
         expect(detail).toContain("توضیحات محصول");
         expect(detail).toContain("کتری برقی استیل با خاموشی خودکار");
         expect(detail).toContain("کد محصول");
         expect(detail).toContain("kettle-damavand");
+        expect(detail).toContain("لوازم آشپزخانه");
+        expect(detail).toContain(`/products?categoryId=${childCategory.id}`);
         expect(detail).toContain("۲٬۴۹۰٬۰۰۰");
         expect(detail).toContain("۹ عدد");
         expect(detail).toContain("تصویر محصول در دسترس نیست");
@@ -141,7 +145,7 @@ describe("product browsing filters and detail presentation", () => {
         }
 
         const withoutDescription = renderToStaticMarkup(
-            <ProductDetail product={{ ...product, description: null }} />,
+            <ProductDetail product={{ ...product, description: null }} relatedProducts={[]} />,
         );
         expect(withoutDescription).toContain("توضیحی برای این محصول ثبت نشده است");
     });

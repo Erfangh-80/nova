@@ -17,13 +17,12 @@ type Props = {
 export default async function ProductPage({ params }: Props) {
     const { slug } = await params;
 
-    // Keep the existing /products/[slug] route shape, but use the backend's
-    // supported product ID lookup. Product links pass the actual ID here.
+    // Product cards use the product ID because the public API looks products up by ID.
     let product: ApiSchemas["Product"];
     try {
         const response = await getNovaApiClient().get<ApiSchemas["ProductResponse"]>(
             `/products/${encodeURIComponent(slug)}`,
-            { cache: "no-store" },
+            { next: { revalidate: 60 } },
         );
         product = response.data.data;
     } catch (error) {
@@ -41,5 +40,35 @@ export default async function ProductPage({ params }: Props) {
         );
     }
 
-    return <ProductDetail product={product} />;
+    const api = getNovaApiClient();
+    const [categoryResult, relatedResult] = await Promise.allSettled([
+        api.get<ApiSchemas["CategoryResponse"]>(
+            `/categories/${encodeURIComponent(product.categoryId)}`,
+            { next: { revalidate: 300 } },
+        ),
+        api.get<ApiSchemas["ProductListResponse"]>("/products", {
+            query: {
+                page: 1,
+                limit: 9,
+                sort: "newest",
+                categoryId: product.categoryId,
+            },
+            next: { revalidate: 60 },
+        }),
+    ]);
+
+    const category = categoryResult.status === "fulfilled"
+        ? categoryResult.value.data.data
+        : undefined;
+    const relatedProducts = relatedResult.status === "fulfilled"
+        ? relatedResult.value.data.data.filter((relatedProduct) => relatedProduct.id !== product.id)
+        : [];
+
+    return (
+        <ProductDetail
+            product={product}
+            category={category}
+            relatedProducts={relatedProducts}
+        />
+    );
 }

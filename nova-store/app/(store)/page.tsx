@@ -1,6 +1,6 @@
 import { CategoryStrip } from "@/features/home/components/category-strip";
 import { HeroSection } from "@/features/home/components/hero-section";
-import { ProductSlider } from "@/features/home/components/product-slider";
+import { ProductSlider } from "@/features/products/components/product-slider";
 import { PromoBanners } from "@/features/home/components/promo-banner";
 import { parseProductSort } from "@/features/products/utils/product-list-query";
 import { getNovaApiClient } from "@/lib/api/server/client";
@@ -25,11 +25,11 @@ export default async function HomePage({ searchParams }: Props = {}) {
     const [categoriesResult, productsResult] = await Promise.allSettled([
         api.get<ApiSchemas["CategoryListResponse"]>("/categories", {
             query: { page: 1, limit: 100, sort: "newest" },
-            cache: "no-store",
+            next: { revalidate: 60 },
         }),
         api.get<ApiSchemas["ProductListResponse"]>("/products", {
             query: { page: 1, limit: 8, sort },
-            cache: "no-store",
+            next: { revalidate: 60 },
         }),
     ]);
 
@@ -49,13 +49,15 @@ export default async function HomePage({ searchParams }: Props = {}) {
                 categories={categories}
                 hasError={categoriesResult.status === "rejected"}
             />
-            <PromoBanners />
             <ProductSlider
                 products={products}
                 categories={categories}
                 hasError={productsResult.status === "rejected"}
                 sort={sort}
+                showSortOptions
+                seeAllHref={`/products?sort=${sort}`}
             />
+            <PromoBanners />
         </div>
     );
 }

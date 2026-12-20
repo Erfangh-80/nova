@@ -56,6 +56,20 @@ describe("createApiClient", () => {
         );
     });
 
+    it("forwards Next.js revalidation metadata to server fetch", async () => {
+        const fetchImpl = vi.fn<FetchLike>().mockResolvedValueOnce(
+            Response.json({ data: [] }),
+        );
+        const client = makeClient(fetchImpl);
+
+        await client.get("/products", { next: { revalidate: 60, tags: ["catalog"] } });
+
+        const init = fetchImpl.mock.calls[0]?.[1] as
+            | (RequestInit & { next?: { revalidate?: number; tags?: string[] } })
+            | undefined;
+        expect(init?.next).toEqual({ revalidate: 60, tags: ["catalog"] });
+    });
+
     it("sends JSON bodies with a JSON Content-Type", async () => {
         const fetchImpl = vi
             .fn<FetchLike>()
