@@ -147,7 +147,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError }: Pro
                 ) : null}
             </button>
 
-            <aside className="sticky top-32 hidden max-h-[calc(100vh-9rem)] w-64 shrink-0 self-start overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-sm lg:block">
+            <aside className="sticky top-32 hidden max-h-[calc(100vh-9rem)] w-64 shrink-0 self-start overflow-y-auto rounded-2xl border border-border bg-card p-4 lg:block">
                 <div className="mb-4 flex items-center gap-2 border-b border-border pb-4">
                     <SlidersHorizontal aria-hidden="true" className="size-4 text-primary" />
                     <h2 className="text-sm font-bold">فیلترها</h2>
@@ -171,7 +171,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError }: Pro
                 }}
                 className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(22rem,88vw)] max-w-none border-0 bg-transparent p-0 text-foreground backdrop:bg-slate-950/45"
             >
-                <div className="flex h-full flex-col bg-background shadow-2xl">
+                <div className="flex h-full flex-col bg-background">
                     <header className="flex items-center justify-between border-b border-border px-4 py-4">
                         <div className="flex items-center gap-2">
                             <SlidersHorizontal aria-hidden="true" className="size-4 text-primary" />

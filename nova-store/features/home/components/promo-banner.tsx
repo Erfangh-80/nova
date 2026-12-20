@@ -10,7 +10,7 @@ export function PromoBanners() {
       {/* بنر اول */}
       <Link
         href="/products?sort=newest"
-        className="group relative flex min-h-[170px] items-center overflow-hidden rounded-2xl bg-blue-50 px-5 py-6 text-blue-950 shadow-sm transition hover:shadow-md sm:min-h-[190px] sm:px-7"
+        className="group relative flex min-h-[170px] items-center overflow-hidden rounded-2xl bg-blue-50 px-5 py-6 text-blue-950 transition sm:min-h-[190px] sm:px-7"
       >
         <div className="absolute -left-8 -top-10 size-40 rounded-full bg-white/30 blur-2xl" />
 
@@ -45,7 +45,7 @@ export function PromoBanners() {
       {/* بنر دوم */}
       <Link
         href="/products"
-        className="group relative flex min-h-[170px] items-center overflow-hidden rounded-2xl bg-cyan-50 px-5 py-6 text-cyan-950 shadow-sm transition hover:shadow-md sm:min-h-[190px] sm:px-7"
+        className="group relative flex min-h-[170px] items-center overflow-hidden rounded-2xl bg-cyan-50 px-5 py-6 text-cyan-950 transition sm:min-h-[190px] sm:px-7"
       >
         <div className="absolute -left-8 -bottom-12 size-48 rounded-full bg-white/35 blur-2xl" />
 

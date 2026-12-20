@@ -158,7 +158,7 @@ export function SiteFooter() {
 
                     <Link
                         href="/products?sort=newest"
-                        className="mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition hover:opacity-90"
+                        className="mt-4 flex h-10 w-full items-center justify-center rounded-lg border border-slate-600 px-3 text-xs font-bold text-slate-200 transition hover:border-slate-400 hover:bg-slate-700/50"
                     >
                         مشاهده جدیدترین‌ها
                     </Link>
@@ -196,7 +196,7 @@ export function SiteFooter() {
                             aria-label="همه محصولات"
                             className="flex size-20 items-center justify-center rounded-xl border border-slate-600 bg-white p-2 text-center text-xs font-bold text-slate-700 transition hover:bg-slate-100"
                         >
-                            <BadgeCheck className="size-10 text-blue-600" />
+                            <BadgeCheck className="size-10 text-slate-600" />
                         </Link>
 
                         <Link

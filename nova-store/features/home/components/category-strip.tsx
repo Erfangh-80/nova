@@ -69,7 +69,7 @@ export function CategoryStrip({
                                 key={category.id}
                                 href={`/products?categoryId=${encodeURIComponent(category.id)}`}
                                 aria-label={`مشاهده محصولات دستهٔ ${category.name}`}
-                                className="group flex min-h-36 flex-col rounded-2xl border border-border bg-card p-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:min-h-40 sm:p-4"
+                                className="group flex min-h-36 flex-col rounded-2xl border border-border bg-card p-3 transition duration-200 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:min-h-40 sm:p-4"
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:size-12">

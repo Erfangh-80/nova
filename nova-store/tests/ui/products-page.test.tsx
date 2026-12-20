@@ -8,6 +8,10 @@ vi.mock("@/lib/api/server/client", () => ({
     getNovaApiClient: mocks.getNovaApiClient,
 }));
 
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ push: vi.fn() }),
+}));
+
 import ProductsPage from "@/app/(store)/products/page";
 
 const category = {

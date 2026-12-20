@@ -148,6 +148,9 @@ describe("homepage API integration and navigation", () => {
         expect(header).toContain("name=\"search\"");
         expect(header).toContain("href=\"/login\"");
         expect(header).toContain("منوی موبایل");
+        expect(header).toContain("border-t border-border bg-muted text-foreground");
+        expect(header).not.toContain("aria-label=\"منوی اصلی\" class=\"bg-primary");
+        expect(header.toLowerCase()).not.toContain(["sh", "adow", "-"].join(""));
         expect(header).not.toContain("name=\"q\"");
     });
 
@@ -159,5 +162,8 @@ describe("homepage API integration and navigation", () => {
             expect(isSupportedHref(href), `unsupported link: ${href}`).toBe(true);
         }
         expect(footer).not.toContain("/checkout");
+        expect(footer).not.toContain("text-blue-");
+        expect(footer).not.toContain("mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-primary");
+        expect(footer).toContain("border-slate-600 px-3 text-xs font-bold text-slate-200");
     });
 });

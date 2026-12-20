@@ -88,7 +88,7 @@ export function ProductSlider({
 
     if (hasError || products.length === 0) {
         return (
-            <section aria-label={title ?? sortHeadings[sort]} className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+            <section aria-label={title ?? sortHeadings[sort]} className="rounded-2xl border border-border bg-card p-6">
                 {heading}
                 <p role={hasError ? "status" : undefined} className="py-10 text-center text-sm text-muted-foreground">
                     {hasError
@@ -112,6 +112,7 @@ export function ProductSlider({
         <section aria-label={title ?? sortHeadings[sort]}>
             <ProductSliderTrack
                 itemCount={products.length}
+                itemKey={products.map((product) => product.id).join("|")}
                 heading={heading}
                 label={title ?? sortHeadings[sort]}
             >

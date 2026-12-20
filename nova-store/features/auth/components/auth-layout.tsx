@@ -46,7 +46,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                 </div>
             </header>
 
-            <div className="relative z-10 mx-auto grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 lg:grid-cols-2">
+            <div className="relative z-10 mx-auto grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-2">
                 <section className="min-w-0 px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
                     {children}
                 </section>
@@ -75,17 +75,17 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                             <div className="absolute inset-8 rounded-full border border-white/10" />
                             <div className="absolute inset-16 rounded-full border border-white/10" />
 
-                            <div className="relative flex size-36 items-center justify-center rounded-[2rem] bg-gradient-to-br from-primary to-rose-700 shadow-2xl shadow-primary/30">
+                            <div className="relative flex size-36 items-center justify-center rounded-[2rem] bg-gradient-to-br from-primary to-rose-700">
                                 <PackageCheck
                                     className="size-16 text-white"
                                     strokeWidth={1.3}
                                 />
 
-                                <span className="absolute -left-4 -top-4 flex size-12 items-center justify-center rounded-2xl bg-white text-emerald-600 shadow-lg">
+                                <span className="absolute -left-4 -top-4 flex size-12 items-center justify-center rounded-2xl bg-white text-emerald-600">
                                     <CheckCircle2 className="size-6" />
                                 </span>
 
-                                <span className="absolute -bottom-3 -right-3 flex size-12 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow-lg">
+                                <span className="absolute -bottom-3 -right-3 flex size-12 items-center justify-center rounded-2xl bg-emerald-500 text-white">
                                     <ShieldCheck className="size-6" />
                                 </span>
                             </div>

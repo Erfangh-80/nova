@@ -20,7 +20,7 @@ const navigation = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background shadow-sm">
+    <header className="sticky top-0 z-50 border-b border-border bg-background">
       {/* ردیف اول */}
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-3 sm:gap-4 sm:px-6 lg:px-8">
         <details className="relative shrink-0 md:hidden">
@@ -32,7 +32,7 @@ export function SiteHeader() {
           </summary>
           <nav
             aria-label="منوی موبایل"
-            className="absolute right-0 top-12 z-50 flex min-w-44 flex-col rounded-xl border border-border bg-background p-2 shadow-lg"
+            className="absolute right-0 top-12 z-50 flex min-w-44 flex-col rounded-xl border border-border bg-background p-2"
           >
             <Link href="/" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">خانه</Link>
             <Link href="/products" className="rounded-lg px-3 py-2 text-sm hover:bg-muted">همه محصولات</Link>
@@ -116,19 +116,17 @@ export function SiteHeader() {
         </form>
       </div>
 
-      {/* نوار منوی قرمز */}
+      {/* نوار ناوبری خنثی */}
       <nav
         aria-label="منوی اصلی"
-        className="bg-primary text-primary-foreground"
+        className="border-t border-border bg-muted text-foreground"
       >
         <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:gap-2 sm:px-6 lg:px-8">
-          {navigation.map((item, index) => (
+          {navigation.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition hover:bg-black/10 sm:px-4 sm:text-sm ${
-                index === 0 ? "bg-black/15" : ""
-              }`}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 sm:text-sm"
             >
               {item.label}
             </Link>

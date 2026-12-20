@@ -38,7 +38,7 @@ export function ProductDetail({
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
                     <section aria-label="تصویر محصول" className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-blue-50 via-background to-slate-100 p-3 sm:p-5">
-                        <ProductImageFallback className="aspect-square w-full rounded-2xl border border-white/70 shadow-sm sm:rounded-[1.35rem]" />
+                        <ProductImageFallback className="aspect-square w-full rounded-2xl border border-white/70 sm:rounded-[1.35rem]" />
                     </section>
 
                     <div className="min-w-0">
@@ -83,7 +83,7 @@ export function ProductDetail({
                             )}
                         </section>
 
-                        <section aria-label="قیمت و موجودی" className="mt-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+                        <section aria-label="قیمت و موجودی" className="mt-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
                             <div className="flex flex-wrap items-end justify-between gap-4">
                                 <div>
                                     <p className="text-sm text-muted-foreground">قیمت</p>

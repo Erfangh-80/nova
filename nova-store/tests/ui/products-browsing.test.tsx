@@ -1,5 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ push: vi.fn() }),
+}));
 
 import { ProductDetail } from "@/features/products/components/product-detail";
 import { ProductFilterSidebar } from "@/features/products/components/product-filter-sidebar";
@@ -80,6 +84,33 @@ describe("product browsing filters and detail presentation", () => {
             "https://nova.test",
         );
         expect([...clearAll.searchParams.entries()]).toEqual([["sort", "price_desc"]]);
+
+        const applyNewSearch = new URL(
+            buildProductListHref(activeFilters, { search: "samsung", page: 1 }),
+            "https://nova.test",
+        );
+        expect(applyNewSearch.searchParams.get("search")).toBe("samsung");
+        expect(applyNewSearch.searchParams.get("categoryId")).toBe(childCategory.id);
+        expect(applyNewSearch.searchParams.get("sort")).toBe("price_desc");
+        expect(applyNewSearch.searchParams.has("page")).toBe(false);
+    });
+
+    it("renders a single search submit action and leaves Enter as the native form submission", () => {
+        const markup = renderToStaticMarkup(
+            <ProductsView
+                products={[product]}
+                categories={[rootCategory, childCategory]}
+                filters={activeFilters}
+            />,
+        );
+        const searchForm = markup.match(/<form[^>]*action="\/products"[^>]*>([\s\S]*?)<\/form>/)?.[1];
+
+        expect(searchForm).toContain("name=\"search\"");
+        expect(searchForm).toContain("type=\"submit\"");
+        expect((searchForm?.match(/<button/g) ?? []).length).toBe(1);
+        expect(searchForm).toContain("جست‌وجو");
+        expect(markup).not.toContain("اعمال");
+        expect(searchForm).not.toContain("name=\"page\"");
     });
 
     it("parses only the backend-supported product sort values", () => {

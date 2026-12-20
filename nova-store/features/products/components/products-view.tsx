@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Search, X } from "lucide-react";
 
 import { ProductFilterSidebar } from "@/features/products/components/product-filter-sidebar";
+import { ProductSortControl } from "@/features/products/components/product-sort-control";
 import { ProductCard } from "@/features/products/components/product-card";
 import type { ProductListFilters } from "@/features/products/types/product-list-filters";
 import { buildProductListHref } from "@/features/products/utils/product-list-query";
@@ -51,7 +52,6 @@ export function ProductsView({
                         <h1 className="text-2xl font-black sm:text-3xl">
                             {filters.search ? "نتایج جست‌وجو" : "همه محصولات"}
                         </h1>
-
                     </div>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -72,31 +72,12 @@ export function ProductsView({
                                     className="h-11 w-full rounded-xl border border-input bg-background pr-10 pl-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
                                 />
                             </label>
-                            <button className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">
+                            <button type="submit" className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">
                                 جست‌وجو
                             </button>
                         </form>
 
-                        <form action="/products" method="get" className="flex items-center gap-2">
-                            {filters.search ? <input type="hidden" name="search" value={filters.search} /> : null}
-                            {filters.categoryId ? <input type="hidden" name="categoryId" value={filters.categoryId} /> : null}
-                            <label htmlFor="product-sort" className="whitespace-nowrap text-sm text-muted-foreground">
-                                مرتب‌سازی
-                            </label>
-                            <select
-                                id="product-sort"
-                                name="sort"
-                                defaultValue={filters.sort}
-                                className="h-11 min-w-36 rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
-                            >
-                                <option value="newest">جدیدترین</option>
-                                <option value="price_asc">ارزان‌ترین</option>
-                                <option value="price_desc">گران‌ترین</option>
-                            </select>
-                            <button className="h-11 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
-                                اعمال
-                            </button>
-                        </form>
+                        <ProductSortControl filters={filters} />
                     </div>
                 </header>
 

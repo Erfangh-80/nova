@@ -208,7 +208,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="h-12 w-full rounded-xl text-sm font-bold shadow-md shadow-primary/15"
+                    className="h-12 w-full rounded-xl text-sm font-bold"
                 >
                     {isSubmitting
                         ? "لطفاً صبر کن..."

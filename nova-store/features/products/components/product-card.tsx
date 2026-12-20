@@ -20,17 +20,20 @@ export function ProductCard({
     const isSlider = variant === "slider";
 
     return (
-        <article className={`group flex min-w-0 flex-col overflow-hidden border-border bg-card transition duration-200 ${
-            isSlider
-                ? "w-[78%] shrink-0 snap-start border-l p-3 sm:w-1/2 sm:p-4 lg:w-1/4"
-                : "rounded-2xl border hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg"
-        }`}>
+        <article
+            data-product-slide={isSlider ? "true" : undefined}
+            className={`group flex min-w-0 flex-col overflow-hidden border-border bg-card transition duration-200 ${
+                isSlider
+                    ? "w-[78%] shrink-0 snap-start border-l p-3 sm:w-1/2 sm:p-4 lg:w-1/4"
+                    : "rounded-2xl border hover:border-primary/25"
+            }`}
+        >
             <Link
                 href={productHref}
                 aria-label={`مشاهده ${product.name}`}
                 className="relative block aspect-square overflow-hidden bg-muted/20"
             >
-                <ProductImageFallback className="size-full transition duration-300 group-hover:scale-105" />
+                <ProductImageFallback className="size-full" />
             </Link>
 
             <div className="p-3 sm:p-4">
