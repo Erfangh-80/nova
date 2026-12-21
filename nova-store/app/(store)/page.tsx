@@ -5,8 +5,8 @@ import { StoreBenefits } from "@/features/home/components/store-benefits";
 import { ProductSlider } from "@/features/products/components/product-slider";
 import type { ApiSchemas } from "@/lib/api/types";
 import {
+    getAllPublicCategories,
     getHomepageProducts,
-    getPublicCategories,
     type PublicProductQuery,
 } from "@/lib/api/server/catalog";
 
@@ -26,7 +26,7 @@ const collections: Array<{
         title: "جدیدترین محصولات",
         eyebrow: "تازه در کاتالوگ",
         description: "محصولاتی که اخیراً به فهرست فروشگاه اضافه شده‌اند.",
-        query: { page: 1, limit: 12, sort: "newest" },
+        query: { page: 1, limit: 20, sort: "newest" },
         href: "/products?sort=newest",
     },
     {
@@ -34,7 +34,7 @@ const collections: Array<{
         title: "شروع از قیمت‌های پایین‌تر",
         eyebrow: "مرتب‌شده بر اساس قیمت",
         description: "مرور کاتالوگ از قیمت کمتر به بیشتر.",
-        query: { page: 1, limit: 12, sort: "price_asc" },
+        query: { page: 1, limit: 20, sort: "price_asc" },
         href: "/products?sort=price_asc",
     },
     {
@@ -42,7 +42,7 @@ const collections: Array<{
         title: "محصولات بیشتر در کاتالوگ",
         eyebrow: "ادامهٔ فهرست تازه‌ها",
         description: "صفحهٔ بعدی فهرست محصولات، بر اساس جدیدترین‌ها.",
-        query: { page: 2, limit: 12, sort: "newest" },
+        query: { page: 2, limit: 20, sort: "newest" },
         href: "/products?sort=newest&page=2",
     },
 ];
@@ -55,18 +55,12 @@ function uniqueAfter(products: Product[], usedIds: Set<string>): Product[] {
             unique.push(product);
         }
     }
-    if (unique.length > 0) return unique;
-    return [...new Map(products.map((product) => [product.id, product])).values()];
+    return unique;
 }
 
 export default async function HomePage() {
-    const categoryResultPromise = getPublicCategories({
-        page: 1,
-        limit: 100,
-        sort: "name_asc",
-        parentId: "null",
-    }).then(
-        (response) => ({ categories: response.data, failed: false }),
+    const categoryResultPromise = getAllPublicCategories().then(
+        (categories) => ({ categories, failed: false }),
         () => ({ categories: [] as Category[], failed: true }),
     );
     const collectionsPromise = Promise.all(collections.map(async (collection) => {
@@ -115,6 +109,7 @@ export default async function HomePage() {
                     eyebrow="تازه در کاتالوگ"
                     description="محصولاتی که اخیراً به فهرست فروشگاه اضافه شده‌اند."
                     seeAllHref="/products?sort=newest"
+                    minItems={5}
                 />
 
                 <CatalogBanner />
@@ -127,6 +122,7 @@ export default async function HomePage() {
                     eyebrow="مرتب‌شده بر اساس قیمت"
                     description="مرور کاتالوگ از قیمت کمتر به بیشتر."
                     seeAllHref="/products?sort=price_asc"
+                    minItems={5}
                 />
 
                 {more.length > 0 || productErrors.more ? (
@@ -138,6 +134,7 @@ export default async function HomePage() {
                         eyebrow="ادامهٔ فهرست تازه‌ها"
                         description="صفحهٔ بعدی فهرست محصولات، بر اساس جدیدترین‌ها."
                         seeAllHref="/products?sort=newest&page=2"
+                        minItems={5}
                     />
                 ) : null}
 

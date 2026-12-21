@@ -17,6 +17,7 @@ type Props = {
     description?: string;
     emptyMessage?: string;
     seeAllHref?: string;
+    minItems?: number;
 };
 
 export function ProductSlider({
@@ -28,7 +29,10 @@ export function ProductSlider({
     description,
     emptyMessage = "محصولی برای نمایش در این بخش پیدا نشد.",
     seeAllHref,
+    minItems = 1,
 }: Props) {
+    if (products.length < minItems && !hasError) return null;
+
     const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
     const heading = (
         <div className="min-w-0">

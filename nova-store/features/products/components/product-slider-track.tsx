@@ -12,7 +12,6 @@ type SliderState = {
     canScroll: boolean;
     atStart: boolean;
     atEnd: boolean;
-    step: number;
     rtl: boolean;
 };
 
@@ -58,17 +57,11 @@ function measureSlider(track: HTMLDivElement): SliderState {
             ? trackRect.left - lastRect.left
             : lastRect.right - trackRect.right
         : 0;
-    const firstWidth = slides[0]?.getBoundingClientRect().width ?? 0;
-    const step = firstWidth > 0
-        ? Math.max(1, Math.floor(track.clientWidth / firstWidth))
-        : 1;
-
     return {
         activeIndex,
         canScroll: maxScroll > 1 && slides.length > 1,
         atStart: Math.abs(firstOffset) <= 1,
         atEnd: Math.abs(endOffset) <= 1,
-        step,
         rtl,
     };
 }
@@ -77,10 +70,13 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
     const trackRef = useRef<HTMLDivElement>(null);
     const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const moveRef = useRef<(direction: Direction) => void>(() => undefined);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const autoplayDirectionRef = useRef<Direction>("next");
     const [canScroll, setCanScroll] = useState(false);
+    const [atStart, setAtStart] = useState(true);
+    const [atEnd, setAtEnd] = useState(false);
     const [rtl, setRtl] = useState(true);
     const [hovered, setHovered] = useState(false);
+    const [pointerActive, setPointerActive] = useState(false);
     const [interactionPaused, setInteractionPaused] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(true);
 
@@ -88,8 +84,9 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
         const track = trackRef.current;
         if (!track) return;
         const state = measureSlider(track);
-        setActiveIndex((current) => current === state.activeIndex ? current : state.activeIndex);
         setCanScroll((current) => current === state.canScroll ? current : state.canScroll);
+        setAtStart((current) => current === state.atStart ? current : state.atStart);
+        setAtEnd((current) => current === state.atEnd ? current : state.atEnd);
         setRtl((current) => current === state.rtl ? current : state.rtl);
     }, []);
 
@@ -98,7 +95,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
             const track = trackRef.current;
             if (!track || itemCount < 1) return;
             const slides = track.querySelectorAll<HTMLElement>("[data-product-slide]");
-            const nextIndex = (index + itemCount) % itemCount;
+            const nextIndex = Math.max(0, Math.min(itemCount - 1, index));
             const slide = slides[nextIndex];
             if (!slide) return;
 
@@ -136,15 +133,11 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
             if (!state.canScroll) return;
 
             if (direction === "next") {
-                if (state.atEnd) {
-                    scrollToSlide(0);
-                } else {
-                    scrollToSlide(Math.min(itemCount - 1, state.activeIndex + state.step));
+                if (!state.atEnd) {
+                    scrollToSlide(Math.min(itemCount - 1, state.activeIndex + 1));
                 }
-            } else if (state.atStart) {
-                scrollToSlide(itemCount - 1);
-            } else {
-                scrollToSlide(Math.max(0, state.activeIndex - state.step));
+            } else if (!state.atStart) {
+                scrollToSlide(Math.max(0, state.activeIndex - 1));
             }
         },
         [itemCount, scrollToSlide],
@@ -176,19 +169,28 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
 
     useEffect(() => {
         if (!trackRef.current) return;
+        autoplayDirectionRef.current = "next";
         scrollToSlide(0, "instant");
-        setActiveIndex(0);
         updatePosition();
     }, [itemKey, scrollToSlide, updatePosition]);
 
     useEffect(() => {
-        if (!canScroll || hovered || interactionPaused || reducedMotion) return;
+        if (!canScroll || hovered || pointerActive || interactionPaused || reducedMotion) return;
 
         const timer = window.setInterval(() => {
-            if (document.visibilityState === "visible") moveRef.current("next");
+            const track = trackRef.current;
+            if (!track || document.visibilityState !== "visible") return;
+
+            const state = measureSlider(track);
+            if (autoplayDirectionRef.current === "next" && state.atEnd) {
+                autoplayDirectionRef.current = "previous";
+            } else if (autoplayDirectionRef.current === "previous" && state.atStart) {
+                autoplayDirectionRef.current = "next";
+            }
+            moveRef.current(autoplayDirectionRef.current);
         }, 5000);
         return () => window.clearInterval(timer);
-    }, [canScroll, hovered, interactionPaused, reducedMotion]);
+    }, [canScroll, hovered, pointerActive, interactionPaused, reducedMotion]);
 
     useEffect(
         () => () => {
@@ -207,19 +209,25 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
                 if (event.pointerType !== "touch") setHovered(false);
             }}
             onFocusCapture={pauseAfterInteraction}
-            onPointerDown={pauseAfterInteraction}
-            onPointerUp={pauseAfterInteraction}
-            onPointerCancel={pauseAfterInteraction}
+            onPointerDown={() => {
+                setPointerActive(true);
+                pauseAfterInteraction();
+            }}
+            onPointerUp={() => {
+                setPointerActive(false);
+                pauseAfterInteraction();
+            }}
+            onPointerCancel={() => {
+                setPointerActive(false);
+                pauseAfterInteraction();
+            }}
             onWheel={pauseAfterInteraction}
         >
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0 flex-1">{heading}</div>
 
                 {itemCount > 1 ? (
-                    <div className="flex shrink-0 items-center gap-2" aria-label="کنترل اسلایدر">
-                        <span className="min-w-12 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                            {`${(activeIndex + 1).toLocaleString("fa-IR")} / ${itemCount.toLocaleString("fa-IR")}`}
-                        </span>
+                    <div role="group" className="flex shrink-0 items-center gap-2" aria-label={`کنترل ${label}`}>
                         <Button
                             type="button"
                             variant="outline"
@@ -228,7 +236,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
                                 pauseAfterInteraction();
                                 move("previous");
                             }}
-                            disabled={!canScroll}
+                            disabled={!canScroll || atStart}
                             aria-label={`${label} قبلی`}
                             className="size-9 rounded-xl bg-card"
                         >
@@ -244,7 +252,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
                                 pauseAfterInteraction();
                                 move("next");
                             }}
-                            disabled={!canScroll}
+                            disabled={!canScroll || atEnd}
                             aria-label={`${label} بعدی`}
                             className="size-9 rounded-xl bg-card"
                         >

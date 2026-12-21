@@ -50,6 +50,18 @@ export async function getPublicCategories(query: PublicCategoryQuery) {
     return response.data;
 }
 
+/** Loads every public category page using the query-keyed category cache. */
+export async function getAllPublicCategories() {
+    const query = { page: 1, limit: 100, sort: "name_asc" as const };
+    const firstPage = await getPublicCategories(query);
+    const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, firstPage.meta.totalPages - 1) }, (_, index) =>
+            getPublicCategories({ ...query, page: index + 2 }),
+        ),
+    );
+    return [firstPage, ...remainingPages].flatMap((page) => page.data);
+}
+
 /** Homepage collections use a five-minute lifetime and keep each query in a separate cache key. */
 export async function getHomepageProducts(query: PublicProductQuery) {
     "use cache";

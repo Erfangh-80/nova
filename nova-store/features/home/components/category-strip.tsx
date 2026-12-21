@@ -1,34 +1,11 @@
 import Link from "next/link";
-import {
-    ArrowLeft,
-    Backpack,
-    BookOpen,
-    Cable,
-    CookingPot,
-    Home,
-    Laptop,
-    Lightbulb,
-    Shapes,
-    Smartphone,
-    type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Shapes } from "lucide-react";
 
+import { CategoryInfiniteSlider } from "@/features/home/components/category-infinite-slider";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Category = ApiSchemas["Category"];
-
-const categoryIcons: Record<string, LucideIcon> = {
-    "کالای دیجیتال": Shapes,
-    "موبایل و تبلت": Smartphone,
-    "لپ‌تاپ و کامپیوتر": Laptop,
-    "لوازم جانبی دیجیتال": Cable,
-    "خانه و آشپزخانه": Home,
-    "لوازم آشپزخانه": CookingPot,
-    "خانهٔ هوشمند": Lightbulb,
-    "سبک زندگی": Shapes,
-    "کیف، سفر و ورزش": Backpack,
-    "کتاب و نوشت‌افزار": BookOpen,
-};
+const MIN_CATEGORIES_FOR_LOOP = 5;
 
 export function CategoryStrip({
     categories,
@@ -59,36 +36,27 @@ export function CategoryStrip({
                 <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
                     هنوز دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </p>
+            ) : categories.length >= MIN_CATEGORIES_FOR_LOOP ? (
+                <CategoryInfiniteSlider categories={categories} />
             ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
-                    {categories.map((category) => {
-                        const Icon = categoryIcons[category.name] ?? Shapes;
-
-                        return (
-                            <Link
-                                key={category.id}
-                                href={`/products?categoryId=${encodeURIComponent(category.id)}`}
-                                aria-label={`مشاهده محصولات دستهٔ ${category.name}`}
-                                className="group flex min-h-36 flex-col rounded-2xl border border-border bg-card p-3 transition duration-200 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:min-h-40 sm:p-4"
-                            >
-                                <div className="flex items-start justify-between gap-2">
-                                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:size-12">
-                                        <Icon aria-hidden="true" className="size-5 sm:size-6" strokeWidth={1.8} />
-                                    </span>
-                                    <ArrowLeft aria-hidden="true" className="mt-1 size-4 text-muted-foreground/60 transition duration-200 group-hover:-translate-x-1 group-hover:text-primary" />
-                                </div>
-
-                                <div className="mt-3">
-                                    <h3 className="line-clamp-2 text-sm font-bold leading-6 text-foreground sm:text-[15px]">
-                                        {category.name}
-                                    </h3>
-                                    <p className="mt-1 line-clamp-2 min-h-10 text-[11px] leading-5 text-muted-foreground sm:text-xs">
-                                        {category.description || "مشاهدهٔ محصولات این دسته"}
-                                    </p>
-                                </div>
-                            </Link>
-                        );
-                    })}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                    {categories.map((category) => (
+                        <Link
+                            key={category.id}
+                            href={`/products?categoryId=${encodeURIComponent(category.id)}`}
+                            aria-label={`مشاهده محصولات دستهٔ ${category.name}`}
+                            className="group flex min-h-32 flex-col rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary/40 sm:min-h-36 sm:p-4"
+                        >
+                            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                                <Shapes aria-hidden="true" className="size-5" />
+                            </div>
+                            <h3 className="mt-3 line-clamp-2 text-sm font-bold leading-6">{category.name}</h3>
+                            <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-primary">
+                                مرور محصولات
+                                <ArrowLeft aria-hidden="true" className="size-3.5" />
+                            </span>
+                        </Link>
+                    ))}
                 </div>
             )}
         </section>
