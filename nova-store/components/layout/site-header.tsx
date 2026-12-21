@@ -1,50 +1,23 @@
 import Link from "next/link";
-import {
-    ArrowDown,
-    ArrowLeft,
-    Menu,
-    Search,
-    ShoppingCart,
-} from "lucide-react";
+import { ArrowLeft, Search, ShoppingCart } from "lucide-react";
 
+import { CategoryNavigation } from "@/components/layout/category-navigation";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AuthNavLink } from "@/features/auth/components/auth-nav-link";
-import { getPublicCategories } from "@/lib/api/server/catalog";
+import { getAllPublicCategories } from "@/lib/api/server/catalog";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Category = ApiSchemas["Category"];
 
-function CategoryLinks({ categories }: { categories: Category[] }) {
-    if (categories.length === 0) {
-        return <Link href="/products" className="block rounded-lg px-3 py-2.5 text-sm hover:bg-muted">همهٔ محصولات</Link>;
-    }
-
-    return categories.map((category) => (
-        <Link
-            key={category.id}
-            href={`/products?categoryId=${encodeURIComponent(category.id)}`}
-            className="block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-        >
-            {category.name}
-        </Link>
-    ));
-}
-
 export async function SiteHeader() {
     let categories: Category[] = [];
     try {
-        const result = await getPublicCategories({
-            page: 1,
-            limit: 100,
-            sort: "name_asc",
-            parentId: "null",
-        });
-        categories = result.data;
+        categories = await getAllPublicCategories();
     } catch {
         // Keep store navigation usable when public catalog data is temporarily unavailable.
     }
 
-    const visibleCategories = categories.slice(0, 4);
+    const visibleCategories = categories.filter((category) => category.parentId === null).slice(0, 4);
 
     return (
         <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90">
@@ -113,33 +86,14 @@ export async function SiteHeader() {
                             {category.name}
                         </Link>
                     ))}
-                    {categories.length > 0 ? (
-                        <details className="group relative shrink-0">
-                            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
-                                دسته‌بندی‌ها
-                                <ArrowDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
-                            </summary>
-                            <div className="absolute right-0 top-full z-50 mt-1 grid max-h-[min(65vh,28rem)] min-w-56 grid-cols-1 overflow-y-auto rounded-2xl border border-border bg-background p-2 sm:min-w-72 sm:grid-cols-2">
-                                <CategoryLinks categories={categories} />
-                            </div>
-                        </details>
-                    ) : null}
+                    <CategoryNavigation categories={categories} />
                     <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
                     <Link href="/products?sort=newest" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">جدیدترین‌ها</Link>
                     <Link href="/products?sort=price_asc" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">ارزان‌ترها</Link>
                 </div>
 
                 <div className="mx-auto flex min-h-12 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:hidden lg:px-8">
-                    <details className="group relative">
-                        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted active:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
-                            <Menu aria-hidden="true" className="size-4" />
-                            دسته‌بندی‌ها
-                            <ArrowDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="absolute right-0 top-full z-50 mt-1 max-h-[70vh] min-w-60 overflow-y-auto rounded-2xl border border-border bg-background p-2">
-                            <CategoryLinks categories={categories} />
-                        </div>
-                    </details>
+                    <CategoryNavigation categories={categories} />
                     <div className="flex items-center gap-1">
                         <Link href="/products" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">محصولات</Link>
                         <Link href="/products?sort=newest" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">تازه‌ها</Link>

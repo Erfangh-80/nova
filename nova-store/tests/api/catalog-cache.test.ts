@@ -18,6 +18,7 @@ import {
     getHomepageProducts,
     getProductListing,
     getPublicCategories,
+    getAllPublicCategories,
     getPublicCategory,
     getPublicProduct,
     PUBLIC_CATALOG_CACHE_POLICY,
@@ -62,6 +63,26 @@ describe("public catalog cache policy", () => {
         expect(cacheMocks.get).toHaveBeenCalledWith("/products", { query });
         expect(cacheMocks.cacheLife).toHaveBeenCalledWith({ stale: 60, revalidate: 300, expire: 3600 });
         expect(cacheMocks.cacheTag).toHaveBeenCalledWith("catalog:products");
+    });
+
+    it("loads every category page through the cached public category query", async () => {
+        cacheMocks.get.mockImplementation(async (_path: string, options?: { query?: { page: number } }) => {
+            const page = options?.query?.page ?? 1;
+            return {
+                data: {
+                    data: [`category-${page}`],
+                    meta: { totalPages: 2 },
+                },
+            };
+        });
+
+        await expect(getAllPublicCategories()).resolves.toEqual(["category-1", "category-2"]);
+        expect(cacheMocks.get).toHaveBeenNthCalledWith(1, "/categories", {
+            query: { page: 1, limit: 100, sort: "name_asc" },
+        });
+        expect(cacheMocks.get).toHaveBeenNthCalledWith(2, "/categories", {
+            query: { page: 2, limit: 100, sort: "name_asc" },
+        });
     });
 
     it("tags categories and product detail entries by entity ID", async () => {

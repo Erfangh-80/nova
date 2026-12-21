@@ -13,7 +13,7 @@ let host: HTMLDivElement | undefined;
 let offset = 0;
 let direction: "rtl" | "ltr" = "rtl";
 let count = 5;
-let viewportWidth = 250;
+let viewportWidth = 200;
 let cardWidth = 100;
 let motionReduced = false;
 
@@ -99,7 +99,7 @@ function configureBrowser() {
 
 async function mountSlider({
     itemCount = 5,
-    width = 250,
+    width = 200,
     itemWidth = 100,
     dir = "rtl",
 }: {
@@ -141,7 +141,6 @@ async function mountSlider({
         track: host.querySelector<HTMLElement>("[aria-roledescription=carousel]"),
         next: host.querySelector<HTMLButtonElement>("button[aria-label='محصولات بعدی']"),
         previous: host.querySelector<HTMLButtonElement>("button[aria-label='محصولات قبلی']"),
-        position: () => host?.querySelector("[aria-live=polite]")?.textContent,
     };
 }
 
@@ -157,26 +156,29 @@ afterEach(async () => {
 });
 
 describe("product slider interactions", () => {
-    it("moves on next and previous, wraps at both ends, and stays synchronized in RTL", async () => {
+    it("moves exactly one product per click and stops at both ends in RTL", async () => {
         const slider = await mountSlider();
         expect(slider.next?.disabled).toBe(false);
-        expect(slider.position()).toBe("۱ / ۵");
+        expect(slider.previous?.disabled).toBe(true);
 
         await act(async () => slider.next?.click());
-        expect(offset).toBeGreaterThan(0);
-        expect(slider.position()).toBe("۳ / ۵");
+        expect(offset).toBe(100);
+        expect(slider.previous?.disabled).toBe(false);
 
         await act(async () => slider.previous?.click());
         expect(offset).toBe(0);
-        expect(slider.position()).toBe("۱ / ۵");
+        expect(slider.previous?.disabled).toBe(true);
 
         await act(async () => slider.previous?.click());
-        expect(offset).toBe(250);
-        expect(slider.position()).toBe("۳ / ۵");
-
-        await act(async () => slider.next?.click());
         expect(offset).toBe(0);
-        expect(slider.position()).toBe("۱ / ۵");
+
+        await act(async () => {
+            slider.next?.click();
+            slider.next?.click();
+            slider.next?.click();
+        });
+        expect(offset).toBe(300);
+        expect(slider.next?.disabled).toBe(true);
     });
 
     it("autoplays, pauses on hover and manual input, then resumes without duplicate timers", async () => {
@@ -193,7 +195,6 @@ describe("product slider interactions", () => {
             await Promise.resolve();
         });
         expect(offset).toBeGreaterThan(0);
-        expect(slider.position()).toBe("۳ / ۵");
         expect(pageScrollIntoView).not.toHaveBeenCalled();
         expect(slider.track?.scrollTop).toBe(0);
 
@@ -219,14 +220,12 @@ describe("product slider interactions", () => {
             vi.advanceTimersByTime(5000);
             await Promise.resolve();
         });
-        expect(offset).toBe(0);
-        expect(slider.position()).toBe("۱ / ۵");
+        expect(offset).toBe(300);
         await act(async () => {
             vi.advanceTimersByTime(5000);
             await Promise.resolve();
         });
         expect(offset).toBe(200);
-        expect(slider.position()).toBe("۳ / ۵");
 
         await act(async () => root!.unmount());
         root = undefined;
@@ -242,22 +241,19 @@ describe("product slider interactions", () => {
             track.dispatchEvent(new Event("scroll"));
             track.dispatchEvent(new Event("touchend", { bubbles: true }));
         });
-        expect(slider.position()).toBe("۲ / ۵");
 
         await act(async () => slider.next?.click());
         expect(offset).toBeGreaterThan(100);
-        expect(slider.position()).toBe("۳ / ۵");
     });
 
     it("does not autoplay or enable navigation when all items already fit", async () => {
         vi.useFakeTimers();
-        const slider = await mountSlider({ itemCount: 2, width: 250, itemWidth: 100 });
+        const slider = await mountSlider({ itemCount: 2, width: 200, itemWidth: 100 });
         expect(slider.next?.disabled).toBe(true);
         expect(slider.previous?.disabled).toBe(true);
         expect(vi.getTimerCount()).toBe(0);
         await act(async () => vi.advanceTimersByTime(20_000));
         expect(offset).toBe(0);
-        expect(slider.position()).toBe("۱ / ۲");
     });
 
     it("respects reduced motion by not starting autoplay", async () => {

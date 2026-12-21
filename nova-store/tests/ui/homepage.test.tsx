@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { ApiSchemas } from "@/lib/api/types";
 
 const catalogMocks = vi.hoisted(() => ({
-    getPublicCategories: vi.fn(),
+    getAllPublicCategories: vi.fn(),
     getHomepageProducts: vi.fn(),
 }));
 
 vi.mock("@/lib/api/server/catalog", () => ({
-    getPublicCategories: catalogMocks.getPublicCategories,
+    getAllPublicCategories: catalogMocks.getAllPublicCategories,
     getHomepageProducts: catalogMocks.getHomepageProducts,
 }));
 
@@ -58,11 +58,20 @@ const moreProduct: Product = {
     price: "2250000",
 };
 
+function makeAdditionalProducts(prefix: string, count: number): Product[] {
+    return Array.from({ length: count }, (_, index) => ({
+        ...product,
+        id: `${prefix}-${index + 1}`,
+        name: `${prefix} product ${index + 1}`,
+        slug: `${prefix}-product-${index + 1}`,
+    }));
+}
+
 function setupApi({
     categories = [category],
-    newest = [product],
-    affordable = [affordableProduct],
-    more = [moreProduct],
+    newest = [product, ...makeAdditionalProducts("new", 4)],
+    affordable = [affordableProduct, ...makeAdditionalProducts("affordable", 4)],
+    more = [moreProduct, ...makeAdditionalProducts("more", 4)],
     failCategories = false,
     failProducts = false,
 } : {
@@ -73,14 +82,14 @@ function setupApi({
     failCategories?: boolean;
     failProducts?: boolean;
 } = {}) {
-    catalogMocks.getPublicCategories.mockImplementation(async () => {
+    catalogMocks.getAllPublicCategories.mockImplementation(async () => {
         if (failCategories) throw new Error("API unavailable");
-        return { data: categories, meta: { page: 1, limit: 100, total: categories.length, totalPages: 1 } };
+        return categories;
     });
     catalogMocks.getHomepageProducts.mockImplementation(async (query: { page: number; sort: string }) => {
         if (failProducts) throw new Error("API unavailable");
         const data = query.page === 2 ? more : query.sort === "price_asc" ? affordable : newest;
-        return { data, meta: { page: query.page, limit: 12, total: data.length, totalPages: data.length ? 2 : 0 } };
+        return { data, meta: { page: query.page, limit: 20, total: data.length, totalPages: data.length ? 2 : 0 } };
     });
 }
 
@@ -96,20 +105,15 @@ function isSupportedHref(href: string): boolean {
 }
 
 describe("redesigned homepage, navigation, and footer", () => {
-    it("loads real root categories and three distinct API-backed product collections", async () => {
+    it("loads API-backed categories and three distinct product collections large enough to navigate", async () => {
         setupApi();
         const home = renderToStaticMarkup(await HomePage());
 
-        expect(catalogMocks.getPublicCategories).toHaveBeenCalledWith({
-            page: 1,
-            limit: 100,
-            sort: "name_asc",
-            parentId: "null",
-        });
+        expect(catalogMocks.getAllPublicCategories).toHaveBeenCalledTimes(1);
         expect(catalogMocks.getHomepageProducts).toHaveBeenCalledTimes(3);
-        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 1, limit: 12, sort: "newest" });
-        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 1, limit: 12, sort: "price_asc" });
-        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 2, limit: 12, sort: "newest" });
+        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest" });
+        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "price_asc" });
+        expect(catalogMocks.getHomepageProducts).toHaveBeenCalledWith({ page: 2, limit: 20, sort: "newest" });
         expect(home).toContain("دستهٔ واقعی");
         expect(home).toContain("محصول جدید واقعی");
         expect(home).toContain("محصول با قیمت کمتر");
@@ -128,8 +132,8 @@ describe("redesigned homepage, navigation, and footer", () => {
 
     it("avoids repeating products between collections and omits the additional slider if the API has no next page", async () => {
         setupApi({
-            newest: [product, affordableProduct],
-            affordable: [product, affordableProduct, moreProduct],
+            newest: [product, affordableProduct, ...makeAdditionalProducts("new-overlap", 3)],
+            affordable: [product, affordableProduct, moreProduct, ...makeAdditionalProducts("affordable-unique", 4)],
             more: [],
         });
         const home = renderToStaticMarkup(await HomePage());
@@ -137,7 +141,7 @@ describe("redesigned homepage, navigation, and footer", () => {
         expect(home).toContain("محصول جدید واقعی");
         expect(home).toContain("محصول با قیمت کمتر");
         expect(home).not.toContain("محصولات بیشتر در کاتالوگ");
-        expect((home.match(/data-product-slide="true"/g) ?? []).length).toBe(3);
+        expect((home.match(/data-product-slide="true"/g) ?? []).length).toBe(10);
     });
 
     it("does not invent category or product content when the public API returns empty collections", async () => {
@@ -145,7 +149,7 @@ describe("redesigned homepage, navigation, and footer", () => {
         const home = renderToStaticMarkup(await HomePage());
 
         expect(home).toContain("هنوز دسته‌بندی‌ای برای نمایش وجود ندارد");
-        expect(home).toContain("محصولی برای نمایش در این بخش پیدا نشد");
+        expect(home).not.toContain("محصولی برای نمایش در این بخش پیدا نشد");
         expect(home).not.toContain("گوشی موبایل NOVA Pro");
         expect(home).not.toContain("۵۰٪ تخفیف");
         expect(home).not.toContain("پرفروش‌ترین");
