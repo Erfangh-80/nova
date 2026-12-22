@@ -54,7 +54,8 @@ export function HeroSection() {
                     src="/images/Cinematic-Smartphone.png"
                     alt=""
                     fill
-                    priority
+                    preload
+                    fetchPriority="high"
                     sizes="(max-width: 1023px) 100vw, 50vw"
                     className="object-cover object-center"
                 />
