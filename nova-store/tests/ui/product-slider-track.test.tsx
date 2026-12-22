@@ -32,6 +32,12 @@ function rect(left: number, right: number): DOMRect {
 }
 
 function configureBrowser() {
+    // happy-dom exposes an IntersectionObserver that does not deliver entries;
+    // exercise the component's supported no-observer fallback in interaction tests.
+    Object.defineProperty(globalThis, "IntersectionObserver", {
+        configurable: true,
+        value: undefined,
+    });
     direction = "rtl";
     offset = 0;
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
@@ -208,7 +214,12 @@ describe("product slider interactions", () => {
         expect(offset).toBe(offsetOnHover);
 
         await act(async () => sliderRoot?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" })));
-        await act(async () => slider.next?.click());
+        await act(async () => {
+            slider.next?.click();
+            // Drain the scheduled scroll-position animation frame before
+            // asserting that the autoplay and interaction timers are singular.
+            vi.advanceTimersByTime(20);
+        });
         expect(vi.getTimerCount()).toBe(1);
 
         await act(async () => {

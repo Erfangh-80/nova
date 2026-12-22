@@ -23,42 +23,59 @@ type Props = {
     label: string;
 };
 
+function getActiveSlideIndex(
+    slides: NodeListOf<HTMLElement>,
+    target: number,
+    rtl: boolean,
+): number {
+    if (slides.length === 0) return 0;
+
+    // Slide positions are monotonic in DOM order, so binary search avoids
+    // synchronously measuring every card on each scroll/resize update.
+    let low = 0;
+    let high = slides.length;
+    while (low < high) {
+        const middle = low + Math.floor((high - low) / 2);
+        const rect = slides[middle]!.getBoundingClientRect();
+        const position = rtl ? rect.right : rect.left;
+        if (rtl ? position > target : position < target) low = middle + 1;
+        else high = middle;
+    }
+
+    const candidates = [Math.max(0, low - 1), Math.min(slides.length - 1, low)];
+    let activeIndex = candidates[0]!;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const index of candidates) {
+        const rect = slides[index]!.getBoundingClientRect();
+        const distance = Math.abs((rtl ? rect.right : rect.left) - target);
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            activeIndex = index;
+        }
+    }
+    return activeIndex;
+}
+
 function measureSlider(track: HTMLDivElement): SliderState {
-    const slides = Array.from(
-        track.querySelectorAll<HTMLElement>("[data-product-slide]"),
-    );
+    const slides = track.querySelectorAll<HTMLElement>("[data-product-slide]");
     const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-    const direction = window.getComputedStyle(track).direction;
-    const rtl = direction === "rtl";
+    const rtl = window.getComputedStyle(track).direction === "rtl";
     const trackRect = track.getBoundingClientRect();
     const firstRect = slides[0]?.getBoundingClientRect();
+    const lastRect = slides[slides.length - 1]?.getBoundingClientRect();
     const firstOffset = firstRect
         ? rtl
             ? firstRect.right - trackRect.right
             : trackRect.left - firstRect.left
         : 0;
-    let activeIndex = 0;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    slides.forEach((slide, index) => {
-        const rect = slide.getBoundingClientRect();
-        const distance = Math.abs(
-            rtl ? trackRect.right - rect.right : rect.left - trackRect.left,
-        );
-        if (distance < nearestDistance) {
-            nearestDistance = distance;
-            activeIndex = index;
-        }
-    });
-
-    const lastRect = slides[slides.length - 1]?.getBoundingClientRect();
     const endOffset = lastRect
         ? rtl
             ? trackRect.left - lastRect.left
             : lastRect.right - trackRect.right
         : 0;
+
     return {
-        activeIndex,
+        activeIndex: getActiveSlideIndex(slides, rtl ? trackRect.right : trackRect.left, rtl),
         canScroll: maxScroll > 1 && slides.length > 1,
         atStart: Math.abs(firstOffset) <= 1,
         atEnd: Math.abs(endOffset) <= 1,
@@ -69,7 +86,9 @@ function measureSlider(track: HTMLDivElement): SliderState {
 export function ProductSliderTrack({ children, itemCount, itemKey, heading, label }: Props) {
     const trackRef = useRef<HTMLDivElement>(null);
     const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const moveRef = useRef<(direction: Direction) => void>(() => undefined);
+    const positionFrameRef = useRef<number | null>(null);
+    const previousItemKeyRef = useRef(itemKey);
+    const moveRef = useRef<(direction: Direction, state?: SliderState) => void>(() => undefined);
     const autoplayDirectionRef = useRef<Direction>("next");
     const [canScroll, setCanScroll] = useState(false);
     const [atStart, setAtStart] = useState(true);
@@ -77,6 +96,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
     const [rtl, setRtl] = useState(true);
     const [hovered, setHovered] = useState(false);
     const [pointerActive, setPointerActive] = useState(false);
+    const [nearViewport, setNearViewport] = useState(false);
     const [interactionPaused, setInteractionPaused] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(true);
 
@@ -90,6 +110,14 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
         setRtl((current) => current === state.rtl ? current : state.rtl);
     }, []);
 
+    const schedulePositionUpdate = useCallback(() => {
+        if (positionFrameRef.current !== null) return;
+        positionFrameRef.current = window.requestAnimationFrame(() => {
+            positionFrameRef.current = null;
+            updatePosition();
+        });
+    }, [updatePosition]);
+
     const scrollToSlide = useCallback(
         (index: number, behavior?: ScrollBehavior) => {
             const track = trackRef.current;
@@ -99,7 +127,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
             const slide = slides[nextIndex];
             if (!slide) return;
 
-            const { rtl } = measureSlider(track);
+            const rtl = window.getComputedStyle(track).direction === "rtl";
             const trackRect = track.getBoundingClientRect();
             const slideRect = slide.getBoundingClientRect();
             const horizontalDelta = rtl
@@ -126,10 +154,10 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
     }, []);
 
     const move = useCallback(
-        (direction: Direction) => {
+        (direction: Direction, measuredState?: SliderState) => {
             const track = trackRef.current;
             if (!track) return;
-            const state = measureSlider(track);
+            const state = measuredState ?? measureSlider(track);
             if (!state.canScroll) return;
 
             if (direction === "next") {
@@ -158,24 +186,42 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
         const track = trackRef.current;
         if (!track) return;
 
-        updatePosition();
-        const resizeObserver = new ResizeObserver(updatePosition);
-        resizeObserver.observe(track);
-        track.querySelectorAll<HTMLElement>("[data-product-slide]").forEach((slide) => {
-            resizeObserver.observe(slide);
-        });
-        return () => resizeObserver.disconnect();
-    }, [itemCount, itemKey, updatePosition]);
+        if (typeof IntersectionObserver === "undefined") return;
+
+        const observer = new IntersectionObserver(
+            ([entry]) => setNearViewport(Boolean(entry?.isIntersecting)),
+            { rootMargin: "400px 0px" },
+        );
+        observer.observe(track);
+        return () => observer.disconnect();
+    }, [itemKey]);
 
     useEffect(() => {
-        if (!trackRef.current) return;
+        const track = trackRef.current;
+        if (!track || (!nearViewport && typeof IntersectionObserver !== "undefined")) return;
+
+        updatePosition();
+        const resizeObserver = typeof ResizeObserver === "undefined"
+            ? null
+            : new ResizeObserver(schedulePositionUpdate);
+        resizeObserver?.observe(track);
+        window.addEventListener("resize", schedulePositionUpdate, { passive: true });
+        return () => {
+            resizeObserver?.disconnect();
+            window.removeEventListener("resize", schedulePositionUpdate);
+        };
+    }, [itemCount, itemKey, nearViewport, schedulePositionUpdate, updatePosition]);
+
+    useEffect(() => {
+        if ((!nearViewport && typeof IntersectionObserver !== "undefined") || previousItemKeyRef.current === itemKey) return;
+        previousItemKeyRef.current = itemKey;
         autoplayDirectionRef.current = "next";
         scrollToSlide(0, "instant");
-        updatePosition();
-    }, [itemKey, scrollToSlide, updatePosition]);
+        schedulePositionUpdate();
+    }, [itemKey, nearViewport, schedulePositionUpdate, scrollToSlide]);
 
     useEffect(() => {
-        if (!canScroll || hovered || pointerActive || interactionPaused || reducedMotion) return;
+        if ((!nearViewport && typeof IntersectionObserver !== "undefined") || !canScroll || hovered || pointerActive || interactionPaused || reducedMotion) return;
 
         const timer = window.setInterval(() => {
             const track = trackRef.current;
@@ -187,14 +233,17 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
             } else if (autoplayDirectionRef.current === "previous" && state.atStart) {
                 autoplayDirectionRef.current = "next";
             }
-            moveRef.current(autoplayDirectionRef.current);
+            moveRef.current(autoplayDirectionRef.current, state);
         }, 5000);
         return () => window.clearInterval(timer);
-    }, [canScroll, hovered, pointerActive, interactionPaused, reducedMotion]);
+    }, [nearViewport, canScroll, hovered, pointerActive, interactionPaused, reducedMotion]);
 
     useEffect(
         () => () => {
             if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+            if (positionFrameRef.current !== null) {
+                window.cancelAnimationFrame(positionFrameRef.current);
+            }
         },
         [],
     );
@@ -266,7 +315,7 @@ export function ProductSliderTrack({ children, itemCount, itemKey, heading, labe
 
             <div
                 ref={trackRef}
-                onScroll={updatePosition}
+                onScroll={schedulePositionUpdate}
                 aria-label={label}
                 aria-roledescription="carousel"
                 className="flex snap-x snap-mandatory overflow-x-auto rounded-2xl border border-border bg-card [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden"

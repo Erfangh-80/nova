@@ -11,20 +11,33 @@ type Category = ApiSchemas["Category"];
 type Direction = "next" | "previous";
 
 function getAlignedIndex(track: HTMLDivElement): { index: number; rtl: boolean } {
-    const slides = Array.from(track.querySelectorAll<HTMLElement>("[data-category-index]"));
+    const slides = track.querySelectorAll<HTMLElement>("[data-category-index]");
     const rtl = window.getComputedStyle(track).direction === "rtl";
     const trackRect = track.getBoundingClientRect();
-    let index = 0;
-    let smallestDistance = Number.POSITIVE_INFINITY;
+    if (slides.length === 0) return { index: 0, rtl };
 
-    slides.forEach((slide, slideIndex) => {
-        const rect = slide.getBoundingClientRect();
-        const distance = Math.abs(rtl ? trackRect.right - rect.right : rect.left - trackRect.left);
+    const target = rtl ? trackRect.right : trackRect.left;
+    let low = 0;
+    let high = slides.length;
+    while (low < high) {
+        const middle = low + Math.floor((high - low) / 2);
+        const rect = slides[middle]!.getBoundingClientRect();
+        const position = rtl ? rect.right : rect.left;
+        if (rtl ? position > target : position < target) low = middle + 1;
+        else high = middle;
+    }
+
+    const candidates = [Math.max(0, low - 1), Math.min(slides.length - 1, low)];
+    let index = candidates[0]!;
+    let smallestDistance = Number.POSITIVE_INFINITY;
+    for (const candidate of candidates) {
+        const rect = slides[candidate]!.getBoundingClientRect();
+        const distance = Math.abs((rtl ? rect.right : rect.left) - target);
         if (distance < smallestDistance) {
             smallestDistance = distance;
-            index = slideIndex;
+            index = candidate;
         }
-    });
+    }
 
     return { index, rtl };
 }
