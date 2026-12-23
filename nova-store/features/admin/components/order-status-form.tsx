@@ -1,29 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { AdminFormField, adminControlClass } from "@/features/admin/components/admin-form-field";
+import { applyApiFieldErrors, getAdminSubmissionError } from "@/features/admin/form-errors";
+import { orderStatusFormSchema, type OrderStatusFormValues } from "@/features/admin/schemas";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
 
-const transitions = ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"] as const;
+const defaultValues: OrderStatusFormValues = { orderId: "", status: "CONFIRMED" };
 
 export function OrderStatusForm() {
-    const [orderId, setOrderId] = useState("");
-    const [status, setStatus] = useState<(typeof transitions)[number]>("CONFIRMED");
-    const [message, setMessage] = useState("");
+    const submissionLocked = useRef(false);
+    const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+    const form = useForm<OrderStatusFormValues>({ resolver: zodResolver(orderStatusFormSchema), defaultValues, mode: "onSubmit" });
     const mutation = useMutation({
-        mutationFn: async () => (await getBrowserApiClient().patch<{ data: ApiSchemas["Order"] }, ApiSchemas["UpdateOrderStatusRequest"]>(`/admin/orders/${encodeURIComponent(orderId)}/status`, { body: { status } })).data,
-        onSuccess: response => setMessage(`سفارش ${response.data.orderNumber} به ${response.data.status} تغییر کرد.`),
-        onError: error => setMessage(error instanceof Error ? error.message : "تغییر وضعیت انجام نشد."),
+        mutationFn: async ({ orderId, status }: OrderStatusFormValues) => (await getBrowserApiClient().patch<{ data: ApiSchemas["Order"] }, ApiSchemas["UpdateOrderStatusRequest"]>(`/admin/orders/${encodeURIComponent(orderId)}/status`, { body: { status } })).data,
     });
-    return <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923]">
-        <h2 className="text-lg font-bold">تغییر وضعیت سفارش</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">API موجود فقط تغییر وضعیت با شناسه دقیق سفارش را می‌پذیرد؛ فهرست سفارش‌های مدیریتی در backend وجود ندارد. فقط انتقال‌های رو به جلو مجازند.</p>
-        <form className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto_auto]" onSubmit={event => { event.preventDefault(); setMessage(""); mutation.mutate(); }}>
-            <label className="sr-only" htmlFor="admin-order-id">شناسه سفارش</label><input id="admin-order-id" required value={orderId} onChange={event => setOrderId(event.target.value)} placeholder="شناسه سفارش (UUID)" className="h-11 rounded-xl border border-slate-200 bg-transparent px-3 text-sm outline-none focus:border-rose-400 dark:border-white/10" />
-            <label className="sr-only" htmlFor="admin-order-status">وضعیت جدید</label><select id="admin-order-status" value={status} onChange={event => setStatus(event.target.value as (typeof transitions)[number])} className="h-11 rounded-xl border border-slate-200 bg-transparent px-3 text-sm dark:border-white/10">{transitions.map(value => <option key={value} value={value}>{value}</option>)}</select>
-            <button disabled={mutation.isPending} className="h-11 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white disabled:opacity-50">{mutation.isPending ? "در حال ثبت..." : "ثبت تغییر"}</button>
-        </form>
-        {message && <p role={mutation.isError ? "alert" : "status"} className="mt-3 text-sm">{message}</p>}
-    </section>;
+
+    async function submit(values: OrderStatusFormValues) {
+        if (submissionLocked.current) return;
+        submissionLocked.current = true;
+        setFeedback(null);
+        try {
+            const response = await mutation.mutateAsync(values);
+            setFeedback({ kind: "success", message: `سفارش ${response.data.orderNumber} به ${response.data.status} تغییر کرد.` });
+        } catch (error) {
+            const hasFieldErrors = applyApiFieldErrors(error, form.setError);
+            setFeedback(hasFieldErrors ? null : { kind: "error", message: getAdminSubmissionError(error) });
+        } finally {
+            submissionLocked.current = false;
+        }
+    }
+
+    const { register, handleSubmit, formState: { errors, isSubmitting } } = form;
+    const pending = isSubmitting || mutation.isPending;
+    return <Card className="max-w-3xl rounded-2xl border border-slate-200/80 bg-white p-5 ring-0 dark:border-white/[0.07] dark:bg-[#171923] sm:p-6">
+        <CardHeader className="p-0"><CardTitle className="text-lg font-extrabold">تغییر وضعیت سفارش</CardTitle><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">API موجود فقط تغییر وضعیت با شناسه دقیق سفارش را می‌پذیرد؛ فهرست سفارش‌های مدیریتی در backend وجود ندارد. فقط انتقال‌های رو به جلو مجازند.</p></CardHeader>
+        <CardContent className="p-0"><form noValidate onSubmit={(event) => { void handleSubmit(submit)(event); }} className="mt-5 space-y-4"><div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <AdminFormField id="admin-order-id" label="شناسه سفارش" error={errors.orderId?.message}><Input id="admin-order-id" dir="ltr" placeholder="UUID سفارش" aria-invalid={Boolean(errors.orderId)} aria-describedby={errors.orderId ? "admin-order-id-error" : undefined} className={`${adminControlClass(Boolean(errors.orderId))} text-left`} {...register("orderId")} /></AdminFormField>
+            <AdminFormField id="admin-order-status" label="وضعیت جدید" error={errors.status?.message}><select id="admin-order-status" aria-invalid={Boolean(errors.status)} aria-describedby={errors.status ? "admin-order-status-error" : undefined} className={`${adminControlClass(Boolean(errors.status))} min-w-48`} {...register("status")}><option value="CONFIRMED">تأیید شده</option><option value="PROCESSING">در حال پردازش</option><option value="SHIPPED">ارسال شده</option><option value="DELIVERED">تحویل شده</option></select></AdminFormField>
+        </div>{feedback ? <p role={feedback.kind === "error" ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-sm ${feedback.kind === "error" ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"}`}>{feedback.message}</p> : null}<Button type="submit" disabled={pending} className="h-10 rounded-xl bg-rose-500 px-5 text-sm font-semibold text-white hover:bg-rose-600">{pending ? "در حال ثبت..." : "ثبت تغییر وضعیت"}</Button></form></CardContent>
+    </Card>;
 }
