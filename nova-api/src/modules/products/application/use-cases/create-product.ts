@@ -1,5 +1,6 @@
 import type {
     CreateProductData,
+    ProductImageCreateData,
     ProductRepository,
 } from "../ports/product.repository.js";
 
@@ -13,6 +14,7 @@ export type CreateProductUseCaseResult =
 export function createProduct(repository: ProductRepository) {
     return async (
         data: CreateProductData,
+        images: ProductImageCreateData[] = [],
     ): Promise<CreateProductUseCaseResult> => {
         if (
             !Number.isFinite(Number(data.price)) ||
@@ -31,6 +33,6 @@ export function createProduct(repository: ProductRepository) {
             };
         }
 
-        return repository.create(data);
+        return repository.create(data, images);
     };
 }

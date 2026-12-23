@@ -162,12 +162,17 @@ model ProductImage {
   altText    String?
   sortOrder  Int     @default(0)
   isPrimary  Boolean @default(false)
+  mimeType   String  @default("image/webp")
+  width      Int     @default(0)
+  height     Int     @default(0)
+  uploadRequestId String?
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
   @@index([productId])
+  @@unique([productId, uploadRequestId])
 }
 
 model Cart {

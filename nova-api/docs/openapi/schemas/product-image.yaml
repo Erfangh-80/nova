@@ -1,112 +1,87 @@
 ProductImage:
   type: object
-  description: Product image metadata stored in Prisma. Only storageKey is stored; no URL or upload is provided.
-  required:
-    - id
-    - productId
-    - storageKey
-    - altText
-    - sortOrder
-    - isPrimary
-    - createdAt
+  description: Public image metadata. Internal storage keys and filesystem paths are never returned.
+  required: [id, productId, url, mimeType, width, height, altText, sortOrder, isPrimary, createdAt]
   additionalProperties: false
   properties:
-    id:
+    id: { type: string, format: uuid }
+    productId: { type: string, format: uuid }
+    url:
       type: string
-      format: uuid
-    productId:
-      type: string
-      format: uuid
-    storageKey:
-      type: string
-    altText:
-      type:
-        - string
-        - "null"
-    sortOrder:
-      type: integer
-      minimum: 0
-    isPrimary:
-      type: boolean
-    createdAt:
-      type: string
-      format: date-time
-
-AddProductImageRequest:
-  type: object
-  description: Strict body. Unknown properties are rejected.
-  required:
-    - storageKey
-  additionalProperties: false
-  properties:
-    storageKey:
-      type: string
-      minLength: 1
-      maxLength: 1000
-      description: Trimmed before validation. Storage key only; no file upload endpoint exists.
-    altText:
-      type:
-        - string
-        - "null"
-      maxLength: 500
-      description: Optional and nullable. Trimmed before validation.
-    sortOrder:
-      type: integer
-      minimum: 0
-      description: Optional. Defaults to the current image count for the product.
-
-UpdateProductImageRequest:
-  type: object
-  description: Strict body. Unknown properties are rejected. At least one property is required.
-  minProperties: 1
-  additionalProperties: false
-  properties:
-    altText:
-      type:
-        - string
-        - "null"
-      maxLength: 500
-      description: Optional and nullable. Trimmed before validation.
-    sortOrder:
-      type: integer
-      minimum: 0
+      format: uri-reference
+      description: Stable public relative URL, for example /media/products/{imageId}.
+    mimeType: { type: string, const: image/webp }
+    width: { type: integer, minimum: 1 }
+    height: { type: integer, minimum: 1 }
+    altText: { type: [string, 'null'], maxLength: 500 }
+    sortOrder: { type: integer, minimum: 0 }
+    isPrimary: { type: boolean }
+    createdAt: { type: string, format: date-time }
 
 ProductImageResponse:
   type: object
-  required:
-    - data
+  required: [data]
   additionalProperties: false
   properties:
-    data:
-      $ref: "#/ProductImage"
+    data: { $ref: '#/ProductImage' }
 
 ProductImageListResponse:
   type: object
-  required:
-    - data
+  required: [data]
   additionalProperties: false
   properties:
     data:
       type: array
-      items:
-        $ref: "#/ProductImage"
+      items: { $ref: '#/ProductImage' }
 
 ProductImageDeletedResponse:
   type: object
-  required:
-    - data
+  required: [data]
   additionalProperties: false
   properties:
     data:
       type: object
-      required:
-        - id
-        - deleted
+      required: [id, deleted]
       additionalProperties: false
       properties:
-        id:
-          type: string
-          format: uuid
-        deleted:
-          type: boolean
-          const: true
+        id: { type: string, format: uuid }
+        deleted: { type: boolean, const: true }
+
+ProductImageOrderRequest:
+  type: object
+  required: [imageIds]
+  additionalProperties: false
+  properties:
+    imageIds:
+      type: array
+      uniqueItems: true
+      items: { type: string, format: uuid }
+      description: Complete list of this product's image IDs in the desired order.
+
+ProductImageMultipartUpload:
+  type: object
+  required: [file]
+  additionalProperties: false
+  properties:
+    file: { type: string, format: binary }
+    altText: { type: string, maxLength: 500 }
+    sortOrder: { type: integer, minimum: 0 }
+    isPrimary: { type: boolean }
+
+ProductCreateMultipartUpload:
+  type: object
+  required: [product]
+  additionalProperties: false
+  properties:
+    product:
+      type: string
+      description: JSON-encoded CreateProductRequest.
+    images:
+      type: array
+      maxItems: 10
+      items: { type: string, format: binary }
+      description: Repeat the images field for each image; each is normalized to WebP.
+    primaryIndex: { type: integer, minimum: 0, maximum: 9, default: 0 }
+    altTexts:
+      type: string
+      description: Optional JSON string array aligned with images, max 500 chars per item.

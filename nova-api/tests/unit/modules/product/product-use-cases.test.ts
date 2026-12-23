@@ -22,6 +22,7 @@ const product: Product = {
     status: "DRAFT",
     isActive: true,
     categoryId: "category-1",
+    images: [],
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-01T00:00:00.000Z"),
 };
@@ -65,7 +66,7 @@ describe("CreateProduct", () => {
             product,
         });
 
-        expect(repository.create).toHaveBeenCalledWith(input);
+        expect(repository.create).toHaveBeenCalledWith(input, []);
     });
 
     it("rejects non-positive prices before persistence", async () => {
@@ -265,19 +266,20 @@ describe("DeleteProduct", () => {
     it("deletes an existing product", async () => {
         const { repository } = setup();
 
-        vi.mocked(repository.delete).mockResolvedValue(true);
+        vi.mocked(repository.delete).mockResolvedValue({ success: true, storageKeys: ["opaque.webp"] });
 
         await expect(
             deleteProduct(repository)(product.id),
         ).resolves.toEqual({
             success: true,
+            storageKeys: ["opaque.webp"],
         });
     });
 
     it("returns PRODUCT_NOT_FOUND", async () => {
         const { repository } = setup();
 
-        vi.mocked(repository.delete).mockResolvedValue(false);
+        vi.mocked(repository.delete).mockResolvedValue({ success: false, reason: "PRODUCT_NOT_FOUND" });
 
         await expect(
             deleteProduct(repository)("missing"),

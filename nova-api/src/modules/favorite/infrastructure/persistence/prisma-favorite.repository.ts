@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../../../../generated/prisma/client.js";
+import type { ProductImage as PrismaProductImage } from "../../../../generated/prisma/client.js";
 import { Prisma } from "../../../../generated/prisma/client.js";
 
 import type {
@@ -7,6 +8,7 @@ import type {
 } from "../../application/ports/favorite.repository.js";
 
 import type { Favorite } from "../../domain/entities/favorite.entity.js";
+import { publicProductImageUrl } from "../../../product-image/domain/entities/product-image.entity.js";
 
 function isPrismaError(error: unknown, code: string): boolean {
     return (
@@ -34,6 +36,7 @@ function toFavorite(row: {
         categoryId: string;
         createdAt: Date;
         updatedAt: Date;
+        images: PrismaProductImage[];
     };
 }): Favorite {
     return {
@@ -44,6 +47,12 @@ function toFavorite(row: {
         product: {
             ...row.product,
             price: row.product.price.toString(),
+            images: row.product.images.map((image) => ({
+                id: image.id, productId: image.productId,
+                url: publicProductImageUrl(image.id), mimeType: "image/webp" as const,
+                width: image.width, height: image.height, altText: image.altText,
+                sortOrder: image.sortOrder, isPrimary: image.isPrimary, createdAt: image.createdAt,
+            })),
         },
     };
 }
@@ -75,7 +84,7 @@ export function createPrismaFavoriteRepository(
                         productId,
                     },
                     include: {
-                        product: true,
+                        product: { include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } },
                     },
                 });
 

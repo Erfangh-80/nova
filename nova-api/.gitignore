@@ -6,3 +6,5 @@ coverage/
 .env
 .env.*
 !.env.example
+# Product image runtime storage (use durable mounted storage in production)
+/var/

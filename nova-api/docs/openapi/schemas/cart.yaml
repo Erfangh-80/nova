@@ -6,6 +6,7 @@ CartProduct:
     - slug
     - price
     - stock
+    - images
   additionalProperties: false
   properties:
     id:
@@ -22,6 +23,10 @@ CartProduct:
     stock:
       type: integer
       minimum: 0
+    images:
+      type: array
+      items:
+        $ref: "./product-image.yaml#/ProductImage"
 
 CartItem:
   type: object

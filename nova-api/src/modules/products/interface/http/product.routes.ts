@@ -14,6 +14,7 @@ import { updateProduct } from "../../application/use-cases/update-product.js";
 import { deleteProduct } from "../../application/use-cases/delete-product.js";
 
 import { createProductController } from "./product.controller.js";
+import { uploadProductImages } from "../../../product-image/infrastructure/storage/product-image-upload.middleware.js";
 
 const router = Router();
 
@@ -36,6 +37,7 @@ router.post(
     "/",
     authMiddleware,
     adminMiddleware,
+    uploadProductImages("images", true),
     controller.create,
 );
 
