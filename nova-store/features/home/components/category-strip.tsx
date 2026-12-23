@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowLeft, Shapes } from "lucide-react";
 
-import { CategoryInfiniteSlider } from "@/features/home/components/category-infinite-slider";
+import { CategorySlider } from "@/features/home/components/category-slider";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Category = ApiSchemas["Category"];
-const MIN_CATEGORIES_FOR_LOOP = 5;
+const MIN_CATEGORIES_FOR_SLIDER = 5;
 
 export function CategoryStrip({
     categories,
@@ -36,8 +36,34 @@ export function CategoryStrip({
                 <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
                     هنوز دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </p>
-            ) : categories.length >= MIN_CATEGORIES_FOR_LOOP ? (
-                <CategoryInfiniteSlider categories={categories} />
+            ) : categories.length >= MIN_CATEGORIES_FOR_SLIDER ? (
+                <CategorySlider
+                    itemCount={categories.length}
+                    itemKey={categories.map((category) => category.id).join("|")}
+                >
+                    {categories.map((category, index) => (
+                        <Link
+                            key={category.id}
+                            href={`/products?categoryId=${encodeURIComponent(category.id)}`}
+                            data-category-index={index}
+                            className="group flex min-h-36 w-[82%] shrink-0 snap-start flex-col justify-between border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:w-[45%] sm:p-5 lg:w-[30%] xl:w-1/4"
+                        >
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                                <span className="text-sm font-black">{category.name.slice(0, 1)}</span>
+                            </span>
+                            <span className="mt-4">
+                                <span className="block line-clamp-2 text-sm font-bold leading-6">{category.name}</span>
+                                <span className="mt-1 block line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">
+                                    {category.description || "مشاهدهٔ محصولات این دسته"}
+                                </span>
+                            </span>
+                            <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                                مرور محصولات
+                                <ArrowLeft aria-hidden="true" className="size-3.5 transition-transform group-hover:-translate-x-1" />
+                            </span>
+                        </Link>
+                    ))}
+                </CategorySlider>
             ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                     {categories.map((category) => (
