@@ -130,6 +130,24 @@ describe("redesigned homepage, navigation, and footer", () => {
         expect(home).not.toContain("امتیاز");
     });
 
+    it("renders each slider category once in server-rendered markup", async () => {
+        const categories = Array.from({ length: 5 }, (_, index) => ({
+            ...category,
+            id: `category-${index + 1}`,
+            slug: `category-${index + 1}`,
+            name: `دسته ${index + 1}`,
+        }));
+        setupApi({ categories });
+
+        const home = renderToStaticMarkup(await HomePage());
+        const categoryLinks = home.match(/<a(?=[^>]*data-category-index=)[^>]*>/g) ?? [];
+
+        expect(categoryLinks).toHaveLength(categories.length);
+        expect(home).toContain("دسته 1");
+        expect(home).toContain("دسته 5");
+        expect(home).not.toContain("category-copy-");
+    });
+
     it("avoids repeating products between collections and omits the additional slider if the API has no next page", async () => {
         setupApi({
             newest: [product, affordableProduct, ...makeAdditionalProducts("new-overlap", 3)],
