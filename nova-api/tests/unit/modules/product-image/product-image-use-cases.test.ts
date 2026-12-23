@@ -16,7 +16,10 @@ const imageId = "00000000-0000-4000-8000-000000000002";
 const image: ProductImage = {
     id: imageId,
     productId,
-    storageKey: "products/image-1.webp",
+    url: "/media/products/00000000-0000-4000-8000-000000000002",
+    mimeType: "image/webp",
+    width: 640,
+    height: 480,
     altText: "Product image",
     sortOrder: 0,
     isPrimary: true,
@@ -27,8 +30,11 @@ function createRepositoryStub() {
     return {
         add: vi.fn<ProductImageRepository["add"]>(),
         findById: vi.fn<ProductImageRepository["findById"]>(),
+        findStorageKeyById: vi.fn<ProductImageRepository["findStorageKeyById"]>(),
         listByProductId: vi.fn<ProductImageRepository["listByProductId"]>(),
         update: vi.fn<ProductImageRepository["update"]>(),
+        replace: vi.fn<ProductImageRepository["replace"]>(),
+        reorder: vi.fn<ProductImageRepository["reorder"]>(),
         setPrimary: vi.fn<ProductImageRepository["setPrimary"]>(),
         delete: vi.fn<ProductImageRepository["delete"]>(),
     } satisfies ProductImageRepository;
@@ -42,23 +48,31 @@ describe("Product Image Use Cases", () => {
             repository.add.mockResolvedValue({
                 success: true,
                 image,
+                duplicate: false,
             });
 
             const execute = addProductImage(repository);
 
             const result = await execute({
                 productId,
-                storageKey: image.storageKey,
+                storageKey: "opaque-key",
+                width: 640,
+                height: 480,
+                uploadRequestId: "00000000-0000-4000-8000-000000000003",
             });
 
             expect(repository.add).toHaveBeenCalledWith({
                 productId,
-                storageKey: image.storageKey,
+                storageKey: "opaque-key",
+                width: 640,
+                height: 480,
+                uploadRequestId: "00000000-0000-4000-8000-000000000003",
             });
 
             expect(result).toEqual({
                 success: true,
                 image,
+                duplicate: false,
             });
         });
 
@@ -72,7 +86,10 @@ describe("Product Image Use Cases", () => {
 
             const result = await addProductImage(repository)({
                 productId,
-                storageKey: image.storageKey,
+                storageKey: "opaque-key",
+                width: 640,
+                height: 480,
+                uploadRequestId: "00000000-0000-4000-8000-000000000003",
             });
 
             expect(result).toEqual({
@@ -225,6 +242,7 @@ describe("Product Image Use Cases", () => {
 
             repository.delete.mockResolvedValue({
                 success: true,
+                storageKey: "opaque-key",
             });
 
             const result = await deleteProductImage(repository)(
@@ -237,7 +255,7 @@ describe("Product Image Use Cases", () => {
                 imageId,
             );
 
-            expect(result).toEqual({ success: true });
+            expect(result).toEqual({ success: true, storageKey: "opaque-key" });
         });
 
         it("returns IMAGE_NOT_FOUND when image does not exist", async () => {

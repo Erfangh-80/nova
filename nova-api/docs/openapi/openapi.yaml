@@ -86,8 +86,14 @@ paths:
     $ref: "./paths/product-images.yaml#/productImages"
   /products/{productId}/images/{imageId}:
     $ref: "./paths/product-images.yaml#/productImageById"
+  /products/{productId}/images/{imageId}/file:
+    $ref: "./paths/product-images.yaml#/productImageFile"
   /products/{productId}/images/{imageId}/primary:
     $ref: "./paths/product-images.yaml#/productImagePrimary"
+  /products/{productId}/images/order:
+    $ref: "./paths/product-images.yaml#/productImageOrder"
+  /media/products/{imageId}:
+    $ref: "./paths/product-images.yaml#/productImageContent"
   /favorites:
     $ref: "./paths/favorites.yaml#/favorites"
   /favorites/{productId}:
@@ -228,16 +234,18 @@ components:
       $ref: "./schemas/product.yaml#/ProductDeletedResponse"
     ProductImage:
       $ref: "./schemas/product-image.yaml#/ProductImage"
-    AddProductImageRequest:
-      $ref: "./schemas/product-image.yaml#/AddProductImageRequest"
-    UpdateProductImageRequest:
-      $ref: "./schemas/product-image.yaml#/UpdateProductImageRequest"
     ProductImageResponse:
       $ref: "./schemas/product-image.yaml#/ProductImageResponse"
     ProductImageListResponse:
       $ref: "./schemas/product-image.yaml#/ProductImageListResponse"
     ProductImageDeletedResponse:
       $ref: "./schemas/product-image.yaml#/ProductImageDeletedResponse"
+    ProductImageOrderRequest:
+      $ref: "./schemas/product-image.yaml#/ProductImageOrderRequest"
+    ProductImageMultipartUpload:
+      $ref: "./schemas/product-image.yaml#/ProductImageMultipartUpload"
+    ProductCreateMultipartUpload:
+      $ref: "./schemas/product-image.yaml#/ProductCreateMultipartUpload"
     Favorite:
       $ref: "./schemas/favorite.yaml#/Favorite"
     AddFavoriteRequest:

@@ -15,6 +15,7 @@ import type {
 } from "../../domain/entities/order.entity.js";
 
 import { withSerializableRetry } from "../../../../shared/infrastructure/persistence/with-serializable-retry.js";
+import { publicProductImageUrl } from "../../../product-image/domain/entities/product-image.entity.js";
 
 type DatabaseClient = PrismaClient;
 
@@ -48,14 +49,14 @@ type OrderRecord = {
         unitPrice: { toString(): string };
         quantity: number;
         lineTotal: { toString(): string };
+        product: null | { images: Array<{ id: string; productId: string; width: number; height: number; altText: string | null; sortOrder: number; isPrimary: boolean; createdAt: Date }> };
     }>;
 };
 
 const orderInclude = {
     items: {
-        orderBy: {
-            createdAt: "asc" as const,
-        },
+        orderBy: { createdAt: "asc" as const },
+        include: { product: { include: { images: { orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }, { id: "asc" as const }] } } } },
     },
 } as const;
 
@@ -87,6 +88,11 @@ function toOrder(record: OrderRecord): Order {
         unitPrice: formatDecimal(item.unitPrice),
         quantity: item.quantity,
         lineTotal: formatDecimal(item.lineTotal),
+        images: item.product?.images.map((image) => ({
+            id: image.id, productId: image.productId, url: publicProductImageUrl(image.id),
+            mimeType: "image/webp" as const, width: image.width, height: image.height,
+            altText: image.altText, sortOrder: image.sortOrder, isPrimary: image.isPrimary, createdAt: image.createdAt,
+        })) ?? [],
     }));
 
     return {

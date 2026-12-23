@@ -1,3 +1,5 @@
+import type { ProductImage } from "../../../product-image/domain/entities/product-image.entity.js";
+
 export type ProductStatus = "DRAFT" | "PUBLISHED";
 
 export interface Product {
@@ -10,6 +12,7 @@ export interface Product {
     status: ProductStatus;
     isActive: boolean;
     categoryId: string;
+    images: ProductImage[];
     createdAt: Date;
     updatedAt: Date;
 }

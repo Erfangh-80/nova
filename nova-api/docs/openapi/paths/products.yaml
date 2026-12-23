@@ -36,6 +36,7 @@ products:
                       status: PUBLISHED
                       isActive: true
                       categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                      images: []
                       createdAt: "2026-12-16T09:10:00.000Z"
                       updatedAt: "2026-12-16T09:10:00.000Z"
                   meta:
@@ -54,7 +55,11 @@ products:
     summary: Create a product
     description: >-
       Admin-only. Requires a valid Bearer token and an active user whose current
-      database role is ADMIN. Strict body. Price accepts string or number.
+      database role is ADMIN. Accepts application/json or multipart/form-data.
+      Multipart embeds the JSON product document in `product` and accepts up to
+      ten repeated `images` file fields. If image storage or the database write
+      fails, stored objects are compensated; orphan reconciliation handles a
+      failed compensating delete. Price accepts string or number.
     security:
       - bearerAuth: []
     requestBody:
@@ -65,7 +70,7 @@ products:
             $ref: "../schemas/product.yaml#/CreateProductRequest"
           examples:
             create:
-              summary: New product
+              summary: Product without files
               value:
                 name: Mechanical Keyboard
                 slug: mechanical-keyboard
@@ -75,6 +80,13 @@ products:
                 status: PUBLISHED
                 isActive: true
                 categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+        multipart/form-data:
+          schema:
+            $ref: "../schemas/product-image.yaml#/ProductCreateMultipartUpload"
+          encoding:
+            images:
+              style: form
+              explode: true
     responses:
       '201':
         description: Product created. Price is returned as a variable decimal string.
@@ -96,6 +108,7 @@ products:
                     status: PUBLISHED
                     isActive: true
                     categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    images: []
                     createdAt: "2026-12-16T09:10:00.000Z"
                     updatedAt: "2026-12-16T09:10:00.000Z"
       '400':
@@ -153,6 +166,8 @@ products:
                 value:
                   error:
                     code: SLUG_ALREADY_EXISTS
+      '413':
+        description: One or more uploaded images exceed the configured upload limit.
       '500':
         $ref: "../schemas/common.yaml#/responses/InternalServerError"
 
@@ -189,6 +204,7 @@ productById:
                     status: PUBLISHED
                     isActive: true
                     categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    images: []
                     createdAt: "2026-12-16T09:10:00.000Z"
                     updatedAt: "2026-12-16T09:10:00.000Z"
       '404':
@@ -249,6 +265,7 @@ productById:
                     status: PUBLISHED
                     isActive: false
                     categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    images: []
                     createdAt: "2026-12-16T09:10:00.000Z"
                     updatedAt: "2026-12-16T09:40:00.000Z"
       '400':

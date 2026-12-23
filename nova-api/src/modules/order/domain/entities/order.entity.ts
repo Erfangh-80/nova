@@ -1,3 +1,5 @@
+import type { ProductImage } from "../../../product-image/domain/entities/product-image.entity.js";
+
 export type OrderStatus =
     | "PENDING"
     | "CONFIRMED"
@@ -25,6 +27,7 @@ export interface OrderItem {
     unitPrice: string;
     quantity: number;
     lineTotal: string;
+    images: ProductImage[];
 }
 
 export interface Order {

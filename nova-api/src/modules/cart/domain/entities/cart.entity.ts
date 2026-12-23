@@ -1,9 +1,12 @@
+import type { ProductImage } from "../../../product-image/domain/entities/product-image.entity.js";
+
 export interface CartProduct {
     id: string;
     name: string;
     slug: string;
     price: string;
     stock: number;
+    images: ProductImage[];
 }
 
 export interface CartItemEntity {

@@ -8,6 +8,7 @@ import type {
     CartItemEntity,
 } from "../../domain/entities/cart.entity.js";
 import { withSerializableRetry } from "../../../../shared/infrastructure/persistence/with-serializable-retry.js";
+import { publicProductImageUrl } from "../../../product-image/domain/entities/product-image.entity.js";
 
 type CartRecord = {
     id: string;
@@ -21,6 +22,7 @@ type CartRecord = {
             slug: string;
             price: { toString(): string };
             stock: number;
+            images: Array<{ id: string; productId: string; width: number; height: number; altText: string | null; sortOrder: number; isPrimary: boolean; createdAt: Date }>;
         };
     }>;
 };
@@ -72,6 +74,11 @@ const mapCart = (record: CartRecord | null): CartEntity => {
                 slug: item.product.slug,
                 price: unitPrice,
                 stock: item.product.stock,
+                images: item.product.images.map((image) => ({
+                    id: image.id, productId: image.productId, url: publicProductImageUrl(image.id),
+                    mimeType: "image/webp" as const, width: image.width, height: image.height,
+                    altText: image.altText, sortOrder: image.sortOrder, isPrimary: image.isPrimary, createdAt: image.createdAt,
+                })),
             },
         };
     });
@@ -94,6 +101,7 @@ const cartInclude = {
                     slug: true,
                     price: true,
                     stock: true,
+                    images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] },
                 },
             },
         },

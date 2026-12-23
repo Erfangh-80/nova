@@ -21,8 +21,8 @@ ProductPriceInput:
 Product:
   type: object
   description: >-
-    Public product contract. Relations (category, images, favorites, cartItems,
-    orderItems) are not returned.
+    Public product contract including ordered public image metadata. Internal
+    storage keys and filesystem paths are never returned.
   required:
     - id
     - name
@@ -33,6 +33,7 @@ Product:
     - status
     - isActive
     - categoryId
+    - images
     - createdAt
     - updatedAt
   additionalProperties: false
@@ -68,6 +69,10 @@ Product:
     categoryId:
       type: string
       format: uuid
+    images:
+      type: array
+      items:
+        $ref: "./product-image.yaml#/ProductImage"
     createdAt:
       type: string
       format: date-time
