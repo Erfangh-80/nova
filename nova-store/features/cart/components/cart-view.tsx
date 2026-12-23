@@ -1,90 +1,21 @@
+"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ShieldCheck, ShoppingBag } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { getBrowserApiClient } from "@/lib/api/browser";
+import type { ApiSchemas } from "@/lib/api/types";
 
-import { CartItem } from "./cart-item";
-import { CartSummary } from "./cart-summary";
-
-const mockItems = [
-    {
-        image: "/images/phone-nova-pro_1788692977.webp",
-        name: "گوشی هوشمند Nova Pro",
-        variant: "۲۵۶ گیگابایت · مشکی",
-        price: "۴۲,۵۰۰,۰۰۰",
-        originalPrice: "۴۵,۹۰۰,۰۰۰",
-        discount: 7,
-        quantity: 1,
-    },
-    {
-        image: "/images/headphones_1754835753.webp",
-        name: "هدفون بی‌سیم Nova",
-        variant: "مشکی",
-        price: "۲,۸۵۰,۰۰۰",
-        originalPrice: "۳,۲۰۰,۰۰۰",
-        discount: 11,
-        quantity: 2,
-    },
-];
-
-export function CartView() {
-    return (
-        <div className="container mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-            <nav
-                aria-label="مسیر صفحه"
-                className="mb-8 flex items-center gap-2 text-sm text-muted-foreground"
-            >
-                <Link href="/" className="transition hover:text-foreground">
-                    فروشگاه
-                </Link>
-
-                <ChevronLeft className="size-4" />
-
-                <span className="font-medium text-foreground">سبد خرید</span>
-            </nav>
-
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                        سبد خرید
-                    </h1>
-
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        محصولات انتخاب‌شده‌ات رو بررسی کن.
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm">
-                    <ShoppingBag className="size-4" />
-                    <span>۲ محصول</span>
-                </div>
-            </div>
-
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
-                <section className="rounded-2xl border border-border bg-card px-4 sm:px-6">
-                    <div className="flex items-center justify-between border-b border-border py-5">
-                        <h2 className="font-semibold">محصولات انتخاب‌شده</h2>
-
-                        <button
-                            type="button"
-                            className="text-sm text-muted-foreground transition hover:text-destructive"
-                        >
-                            حذف همه
-                        </button>
-                    </div>
-
-                    {mockItems.map((item) => (
-                        <CartItem key={item.name} {...item} />
-                    ))}
-
-                    <div className="flex items-center gap-2 border-t border-border py-4 text-xs leading-6 text-muted-foreground">
-                        <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
-                        <span>خرید امن و تضمین اصالت کالا در فروشگاه NOVA</span>
-                    </div>
-                </section>
-
-                <div className="lg:sticky lg:top-6">
-                    <CartSummary />
-                </div>
-            </div>
-        </div>
-    );
+export function CartView(){
+ const qc=useQueryClient();const [addressId,setAddressId]=useState("");
+ useEffect(()=>{const refresh=()=>void qc.invalidateQueries({queryKey:["cart"]});window.addEventListener("nova:cart-updated",refresh);return()=>window.removeEventListener("nova:cart-updated",refresh);},[qc]);
+ const cart=useQuery({queryKey:["cart"],queryFn:async()=>(await getBrowserApiClient().get<ApiSchemas["CartResponse"]>("/cart")).data.data});
+ const addresses=useQuery({queryKey:["account","addresses"],queryFn:async()=>(await getBrowserApiClient().get<ApiSchemas["AddressListResponse"]>("/users/me/addresses")).data.data});
+ const refresh=()=>{void qc.invalidateQueries({queryKey:["cart"]});};
+ const update=useMutation({mutationFn:({id,quantity}:{id:string;quantity:number})=>getBrowserApiClient().patch<ApiSchemas["CartResponse"],ApiSchemas["UpdateCartItemRequest"]>(`/cart/items/${encodeURIComponent(id)}`,{body:{quantity}}),onSuccess:refresh});
+ const remove=useMutation({mutationFn:(id:string)=>getBrowserApiClient().delete(`/cart/items/${encodeURIComponent(id)}`),onSuccess:refresh});
+ const clear=useMutation({mutationFn:()=>getBrowserApiClient().delete<ApiSchemas["CartResponse"]>("/cart"),onSuccess:refresh});
+ const checkout=useMutation({mutationFn:async()=>(await getBrowserApiClient().post<ApiSchemas["OrderResponse"],ApiSchemas["CreateOrderRequest"]>("/orders",{body:{addressId}})).data.data,onSuccess:async()=>{await qc.invalidateQueries({queryKey:["cart"]});await qc.invalidateQueries({queryKey:["account","orders"]});}});
+ if(cart.isPending)return <p role="status">در حال دریافت سبد خرید...</p>;if(cart.isError)return <p role="alert" className="rounded-2xl border p-8 text-rose-600">برای مشاهده سبد خرید وارد حساب خود شوید.</p>;
+ return <div className="grid gap-5 lg:grid-cols-[1fr_340px]"><section className="space-y-3">{cart.data.items.length?cart.data.items.map(item=><article key={item.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923]"><ShoppingBag className="text-rose-500"/><div className="min-w-0 flex-1"><h2 className="font-bold">{item.product.name}</h2><p className="mt-1 text-xs text-slate-500">قیمت {item.unitPrice} · موجودی {item.product.stock}</p></div><strong>{item.lineTotal}</strong><div className="flex items-center gap-3"><button aria-label="کاهش تعداد" onClick={()=>item.quantity===1?remove.mutate(item.productId):update.mutate({id:item.productId,quantity:item.quantity-1})}><Minus size={16}/></button><span>{item.quantity}</span><button aria-label="افزایش تعداد" disabled={item.quantity>=item.product.stock} onClick={()=>update.mutate({id:item.productId,quantity:item.quantity+1})}><Plus size={16}/></button><button aria-label="حذف از سبد" onClick={()=>remove.mutate(item.productId)} className="text-rose-600"><Trash2 size={16}/></button></div></article>):<section className="rounded-2xl border border-dashed p-12 text-center"><ShoppingBag className="mx-auto text-slate-400"/><p className="mt-3 font-bold">سبد خرید خالی است</p><Link className="mt-4 inline-block text-sm text-rose-500" href="/products">مشاهده محصولات</Link></section>}</section><aside className="h-fit space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923]"><h2 className="font-bold">خلاصه سفارش</h2>{cart.data.items.length>0&&<button onClick={()=>{if(window.confirm("همه اقلام سبد حذف شوند؟"))clear.mutate();}} className="text-xs text-rose-600">خالی کردن سبد</button>}<div className="flex justify-between text-sm"><span>تعداد کالا</span><span>{cart.data.totalQuantity}</span></div><div className="flex justify-between border-t pt-3 dark:border-white/10"><strong>مجموع</strong><strong>{cart.data.totalPrice}</strong></div><label className="block space-y-2 text-sm"><span>نشانی ارسال</span><select value={addressId} onChange={e=>setAddressId(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-transparent px-3 dark:border-white/10"><option value="">انتخاب نشانی</option>{addresses.data?.map(a=><option key={a.id} value={a.id}>{a.title} · {a.city}</option>)}</select></label>{!addresses.data?.length&&<Link href="/account/addresses" className="text-xs text-rose-500">برای ثبت سفارش ابتدا نشانی اضافه کنید.</Link>}<button disabled={!cart.data.items.length||!addressId||checkout.isPending} onClick={()=>checkout.mutate()} className="h-11 w-full rounded-xl bg-rose-500 px-4 text-sm font-bold text-white disabled:opacity-50">{checkout.isPending?"در حال ثبت سفارش...":"ثبت سفارش"}</button>{checkout.isSuccess&&<Link href={`/account/orders/${checkout.data.id}`} className="block text-sm text-emerald-600">سفارش ثبت شد؛ مشاهده جزئیات</Link>}{checkout.isError&&<p role="alert" className="text-xs text-rose-600">سفارش ثبت نشد؛ موجودی، سبد و نشانی را بررسی کنید.</p>}<p className="text-xs leading-5 text-slate-500">پرداخت درگاه و محاسبه هزینه ارسال در API موجود نیست؛ مقدار ارسال سفارش طبق backend فعلاً صفر است.</p></aside></div>
 }

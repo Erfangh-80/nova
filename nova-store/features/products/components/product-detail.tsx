@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, BadgeCheck, Barcode, PackageCheck } from "lucide-react";
 
 import { ProductSlider } from "@/features/products/components/product-slider";
+import { ProductActions } from "@/features/products/components/product-actions";
 import { ProductImageFallback } from "./product-image-fallback";
 import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
@@ -107,13 +108,8 @@ export function ProductDetail({
                             </div>
 
                             <div className="mt-5 border-t border-border pt-4">
-                                <Link
-                                    href="/products"
-                                    className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                                >
-                                    بازگشت به محصولات
-                                    <ArrowLeft aria-hidden="true" className="size-4" />
-                                </Link>
+                                <ProductActions product={product} />
+                                <Link href="/products" className="mt-3 flex h-10 items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground">بازگشت به محصولات <ArrowLeft aria-hidden="true" className="size-4" /></Link>
                             </div>
                         </section>
                     </div>
