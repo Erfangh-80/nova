@@ -37,9 +37,10 @@ async function createProduct(slug = `image-product-${randomUUID()}`) {
     productIds.push(response.body.data.id as string);
     return response.body.data;
 }
-async function upload(productId: string, file = png(), key = randomUUID()) {
+async function upload(productId: string, file?: Buffer, key = randomUUID()) {
+    const imageBytes = file ?? await png();
     return request(app).post(`/products/${productId}/images`).set(auth()).set("Idempotency-Key", key)
-        .attach("file", file, { filename: "not-trusted.png", contentType: "image/png" });
+        .attach("file", imageBytes, { filename: "not-trusted.png", contentType: "image/png" });
 }
 async function addProductImage(productId: string) {
     const response = await upload(productId);

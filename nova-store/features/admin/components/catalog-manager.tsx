@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useCallback, useRef, useState, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check, ChevronDown, CircleAlert, LoaderCircle, Package, Pencil, Plus, Save, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { AdminDialog } from "@/features/admin/components/admin-dialog";
 import { AdminFormField, adminControlClass } from "@/features/admin/components/admin-form-field";
 import { applyApiFieldErrors, getAdminSubmissionError } from "@/features/admin/form-errors";
+import { ProductImageManager, type ProductImageDraft } from "@/features/admin/components/product-image-manager";
+import { createProductBody, saveProductImageGallery } from "@/features/admin/product-image-api";
 import { formatAdminPrice } from "@/features/admin/formatters";
 import { categoryFormSchema, productFormSchema, type CategoryFormValues, type ProductFormValues } from "@/features/admin/schemas";
 import { getBrowserApiClient } from "@/lib/api/browser";
@@ -67,9 +69,17 @@ export function ProductManager() {
     const [dialog, setDialog] = useState<ProductDialogState>(null);
     const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
+    const [galleryImages, setGalleryImages] = useState<ProductImageDraft[]>([]);
+    const [imageManagerReady, setImageManagerReady] = useState(true);
+    const [uploadingImageKey, setUploadingImageKey] = useState<string | undefined>(undefined);
+    const [uploadError, setUploadError] = useState<{ key: string; message: string } | undefined>(undefined);
+    const handleGalleryChange = useCallback((images: ProductImageDraft[]) => setGalleryImages(images), []);
+    const handleImageReadyChange = useCallback((ready: boolean) => setImageManagerReady(ready), []);
+    const handleUploadingImage = useCallback((key: string | undefined) => setUploadingImageKey(key), []);
+    const handleUploadError = useCallback((error: { key: string; message: string } | undefined) => setUploadError(error), []);
     const form = useForm<ProductFormValues>({ resolver: zodResolver(productFormSchema), defaultValues: emptyProduct, mode: "onSubmit" });
     const refreshProducts = async () => { await queryClient.invalidateQueries({ queryKey: ["admin", "products"] }); };
-    const createMutation = useMutation({ mutationFn: async (values: ProductFormValues) => getBrowserApiClient().post<ApiSchemas["ProductResponse"], ApiSchemas["CreateProductRequest"]>("/products", { body: { name: values.name, slug: values.slug, ...(values.description ? { description: values.description } : {}), price: values.price, stock: values.stock, categoryId: values.categoryId, status: values.status, isActive: values.isActive } }), onSuccess: refreshProducts });
+    const createMutation = useMutation({ mutationFn: async ({ values, images }: { values: ProductFormValues; images: ProductImageDraft[] }) => getBrowserApiClient().post<ApiSchemas["ProductResponse"]>("/products", { body: createProductBody(values, images) }), onSuccess: refreshProducts });
     const updateMutation = useMutation({ mutationFn: async ({ id, values }: { id: string; values: ProductFormValues }) => getBrowserApiClient().patch<ApiSchemas["ProductResponse"], ApiSchemas["UpdateProductRequest"]>(`/products/${encodeURIComponent(id)}`, { body: { name: values.name, slug: values.slug, description: values.description, price: values.price, stock: values.stock, categoryId: values.categoryId, status: values.status, isActive: values.isActive } }), onSuccess: refreshProducts });
     const deleteMutation = useMutation({ mutationFn: (id: string) => getBrowserApiClient().delete(`/products/${encodeURIComponent(id)}`), onSuccess: refreshProducts });
 
@@ -80,13 +90,24 @@ export function ProductManager() {
         try {
             if (dialog?.kind === "edit") {
                 await updateMutation.mutateAsync({ id: dialog.product.id, values });
-                setNotice({ kind: "success", message: "تغییرات محصول ذخیره شد." });
+                await saveProductImageGallery(dialog.product.id, galleryImages, handleGalleryChange, handleUploadingImage, handleUploadError);
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["admin", "product-images", dialog.product.id] }),
+                    queryClient.invalidateQueries({ queryKey: ["cart"] }),
+                    queryClient.invalidateQueries({ queryKey: ["favorites"] }),
+                    queryClient.invalidateQueries({ queryKey: ["account", "orders"] }),
+                ]);
+                setNotice({ kind: "success", message: "تغییرات محصول و تصاویر ذخیره شد." });
             } else {
-                await createMutation.mutateAsync(values);
+                await createMutation.mutateAsync({ values, images: galleryImages });
                 setNotice({ kind: "success", message: "محصول ایجاد شد." });
             }
             setDialog(null);
             form.reset(emptyProduct);
+            setGalleryImages([]);
+            setImageManagerReady(true);
+            setUploadingImageKey(undefined);
+            setUploadError(undefined);
         } catch (error) {
             const hasFieldErrors = applyApiFieldErrors(error, form.setError);
             setNotice(hasFieldErrors ? null : { kind: "error", message: getAdminSubmissionError(error) });
@@ -112,12 +133,20 @@ export function ProductManager() {
 
     function openCreate() {
         form.reset(emptyProduct);
+        setGalleryImages([]);
+        setImageManagerReady(true);
+        setUploadingImageKey(undefined);
+        setUploadError(undefined);
         createMutation.reset();
         updateMutation.reset();
         setNotice(null);
         setDialog({ kind: "create" });
     }
     function openEdit(product: Product) {
+        setGalleryImages([]);
+        setImageManagerReady(false);
+        setUploadingImageKey(undefined);
+        setUploadError(undefined);
         createMutation.reset();
         updateMutation.reset();
         form.reset({ name: product.name, slug: product.slug, description: product.description ?? "", price: product.price, stock: product.stock, categoryId: product.categoryId, status: product.status, isActive: product.isActive });
@@ -128,6 +157,10 @@ export function ProductManager() {
         if (createMutation.isPending || updateMutation.isPending) return;
         setDialog(null);
         form.reset(emptyProduct);
+        setGalleryImages([]);
+        setImageManagerReady(true);
+        setUploadingImageKey(undefined);
+        setUploadError(undefined);
     }
 
     if (products.isPending || categories.isPending) return <LoadingState label="در حال دریافت محصولات و دسته‌بندی‌ها..." />;
@@ -151,7 +184,7 @@ export function ProductManager() {
             {products.data.data.length ? <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-right text-sm"><thead className="bg-slate-50 text-xs text-slate-500 dark:bg-white/[0.025] dark:text-slate-400"><tr><th scope="col" className="px-5 py-4 font-semibold">محصول</th><th scope="col" className="px-5 py-4 font-semibold">قیمت</th><th scope="col" className="px-5 py-4 font-semibold">موجودی</th><th scope="col" className="px-5 py-4 font-semibold">وضعیت</th><th scope="col" className="px-5 py-4 font-semibold">عملیات</th></tr></thead><tbody>{products.data.data.map(product => <tr key={product.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70 dark:border-white/[0.06] dark:hover:bg-white/[0.025]"><td className="max-w-[22rem] px-5 py-4"><p className="truncate font-semibold" title={product.name}>{product.name}</p><p dir="ltr" className="mt-1 truncate text-left text-xs text-slate-400" title={product.slug}>{product.slug}</p></td><td className="whitespace-nowrap px-5 py-4 font-semibold tabular-nums">{formatAdminPrice(product.price)}</td><td className="px-5 py-4 tabular-nums">{product.stock.toLocaleString("fa-IR")}</td><td className="px-5 py-4"><StatusBadge status={product.status} active={product.isActive} /></td><td className="px-5 py-4"><div className="flex items-center gap-1.5"><Button type="button" variant="outline" size="icon-lg" title={`ویرایش ${product.name}`} aria-label={`ویرایش ${product.name}`} onClick={() => openEdit(product)} className="rounded-lg"><Pencil aria-hidden="true" /></Button><Button type="button" variant="destructive" size="icon-lg" title={`حذف ${product.name}`} aria-label={`حذف ${product.name}`} disabled={deleteMutation.isPending} onClick={() => { deleteMutation.reset(); setDeleteTarget(product); }} className="rounded-lg"><Trash2 aria-hidden="true" /></Button></div></td></tr>)}</tbody></table></div> : <EmptyState icon={Package} title="محصولی برای نمایش نیست" description="فهرست این صفحه از API عمومی محصولات می‌آید و فقط محصولات منتشرشده و فعال را برمی‌گرداند." />}
             {deleteMutation.isError && !deleteTarget ? <div className="p-4"><Feedback kind="error">{getAdminSubmissionError(deleteMutation.error)}</Feedback></div> : null}
         </Card>
-        <p className="text-xs leading-6 text-slate-500 dark:text-slate-400">API فهرست، محصولات منتشرشده و فعال را نمایش می‌دهد؛ مدیریت پیش‌نویس‌ها و محصولات غیرفعال از این فهرست پشتیبانی نمی‌شود. بارگذاری تصویر محصول نیز در API موجود نیست.</p>
+        <p className="text-xs leading-6 text-slate-500 dark:text-slate-400">فهرست از API محصولات منتشرشده و فعال دریافت می‌شود. تصاویر هر محصول از همین فرم قابل مدیریت هستند.</p>
 
         <AdminDialog open={Boolean(dialog)} onOpenChange={open => open ? undefined : closeForm()} title={editing ? "ویرایش محصول" : "افزودن محصول"} description={editing ? `ویرایش مشخصات «${dialog?.kind === "edit" ? dialog.product.name : ""}». تغییرات پس از ذخیره در فهرست اعمال می‌شود.` : "اطلاعات محصول را تکمیل کنید. فیلدهای دارای ستاره الزامی هستند."}>
             <form noValidate onSubmit={event => { void handleSubmit(submitProduct)(event); }} className="space-y-5">
@@ -165,8 +198,19 @@ export function ProductManager() {
                     <div className="sm:col-span-2"><AdminFormField id={control("description")} label="توضیحات (اختیاری)" error={errors.description?.message}><TextareaControl id={control("description")} aria-invalid={Boolean(errors.description)} aria-describedby={errors.description ? `${control("description")}-error` : undefined} placeholder="توضیح کوتاهی درباره محصول بنویسید" {...register("description")} /></AdminFormField></div>
                     {editing ? <label htmlFor={control("isActive")} className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-200 px-3 text-sm dark:border-white/10"><input id={control("isActive")} type="checkbox" className="size-4 accent-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" {...register("isActive")} />فعال بودن محصول</label> : null}
                 </div>
+                <ProductImageManager
+                    key={dialog?.kind === "edit" ? `edit-${dialog.product.id}` : "create-product"}
+                    productId={dialog?.kind === "edit" ? dialog.product.id : undefined}
+                    images={galleryImages}
+                    onChange={handleGalleryChange}
+                    onReadyChange={handleImageReadyChange}
+                    uploadingKey={uploadingImageKey}
+                    uploadError={uploadError}
+                    uploadingAll={pending && !editing && galleryImages.some(image => image.kind === "new")}
+                    disabled={pending}
+                />
                 {notice?.kind === "error" ? <Feedback kind="error">{notice.message}</Feedback> : null}
-                <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.07] sm:flex-row sm:justify-end"><Button type="button" variant="outline" disabled={pending} onClick={closeForm} className="h-11 gap-2 rounded-xl px-4"><X aria-hidden="true" className="size-4" />انصراف</Button><Button type="submit" disabled={pending} className="h-11 gap-2 rounded-xl bg-rose-500 px-5 font-semibold text-white hover:bg-rose-600">{pending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Save aria-hidden="true" className="size-4" />}{pending ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "ایجاد محصول"}</Button></div>
+                <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.07] sm:flex-row sm:justify-end"><Button type="button" variant="outline" disabled={pending} onClick={closeForm} className="h-11 gap-2 rounded-xl px-4"><X aria-hidden="true" className="size-4" />انصراف</Button><Button type="submit" disabled={pending || !imageManagerReady} className="h-11 gap-2 rounded-xl bg-rose-500 px-5 font-semibold text-white hover:bg-rose-600">{pending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Save aria-hidden="true" className="size-4" />}{pending ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "ایجاد محصول"}</Button></div>
             </form>
         </AdminDialog>
         <AdminDialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleteMutation.isPending) { setDeleteTarget(null); deleteMutation.reset(); } }} title="تأیید حذف محصول" description="این عملیات قابل بازگشت نیست. پس از تأیید، محصول از فروشگاه حذف خواهد شد." size="sm">

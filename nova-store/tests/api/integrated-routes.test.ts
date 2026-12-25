@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const revalidateTag = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ revalidateTag }));
 import { GET as cartRoute } from "@/app/api/cart/route";
 import { PATCH as adminStatusRoute } from "@/app/api/admin/orders/[orderId]/status/route";
+import { POST as productCreateRoute } from "@/app/api/products/route";
+import { GET as productMediaRoute } from "@/app/api/media/products/[imageId]/route";
+import { PATCH as productImageRoute } from "@/app/api/products/[id]/images/[imageId]/route";
 
 const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ sub: "user-1", exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url")}.sig`;
 const cookie = `nova_access_token=${encodeURIComponent(token)}`;
@@ -41,5 +47,84 @@ describe("documented API BFF integrations", () => {
         expect(response.status).toBe(403);
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(await response.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+    });
+
+    it("forwards a multipart product payload with auth and lets fetch set the boundary", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        process.env.NOVA_APP_ORIGIN = origin;
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+            expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${token}`);
+            expect(new Headers(init?.headers).get("content-type")).toBeNull();
+            expect(init?.body).toBeInstanceOf(FormData);
+            const form = init?.body as FormData;
+            expect(form.get("product")).toBe("{\"name\":\"camera\"}");
+            expect(form.get("altTexts")).toBe("[\"front\"]");
+            expect(form.get("primaryIndex")).toBe("0");
+            expect(form.getAll("images")).toHaveLength(1);
+            return Response.json({ data: { id: "product-1", images: [] } }, { status: 201 });
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const form = new FormData();
+        form.append("product", JSON.stringify({ name: "camera" }));
+        form.append("altTexts", JSON.stringify(["front"]));
+        form.append("primaryIndex", "0");
+        form.append("images", new Blob(["image-bytes"], { type: "image/png" }), "front.png");
+        const response = await productCreateRoute(new Request("https://store.test/api/products", {
+            method: "POST",
+            headers: { Cookie: cookie, Origin: origin, "Sec-Fetch-Site": "same-origin" },
+            body: form,
+        }), {});
+        expect(response.status).toBe(201);
+        expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("revalidates catalog and media cache tags after a successful image mutation", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        process.env.NOVA_APP_ORIGIN = origin;
+        revalidateTag.mockClear();
+        const productId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+        const imageId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+            expect(String(input)).toBe(`https://api.test/products/${productId}/images/${imageId}`);
+            return Response.json({ data: { id: imageId, altText: "front view" } });
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const response = await productImageRoute(new Request(`https://store.test/api/products/${productId}/images/${imageId}`, {
+            method: "PATCH",
+            headers: { Cookie: cookie, Origin: origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+            body: JSON.stringify({ altText: "front view" }),
+        }), { params: Promise.resolve({ id: productId, imageId }) });
+        expect(response.status).toBe(200);
+        expect(revalidateTag.mock.calls).toEqual([
+            ["catalog:products", "max"],
+            [`catalog:product:${productId}`, "max"],
+        ]);
+    });
+
+    it("proxies public media with its WebP content type and cache headers", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        const imageId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        const bytes = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+            expect(String(input)).toBe(`https://api.test/media/products/${imageId}`);
+            return new Response(bytes, { status: 200, headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" } });
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const response = await productMediaRoute(new Request(`https://store.test/api/media/products/${imageId}`), { params: Promise.resolve({ imageId }) });
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toContain("image/webp");
+        expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+        expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    });
+
+    it("rejects malformed media IDs without contacting the API", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const imageId = "../../private";
+        const response = await productMediaRoute(new Request("https://store.test/api/media/products/invalid"), { params: Promise.resolve({ imageId }) });
+        expect(response.status).toBe(400);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

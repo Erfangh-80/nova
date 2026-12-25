@@ -33,6 +33,7 @@ const product = {
     status: "PUBLISHED",
     isActive: true,
     categoryId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+    images: [],
     createdAt: "2026-01-02T00:00:00.000Z",
     updatedAt: "2026-01-02T00:00:00.000Z",
 } satisfies ApiSchemas["Product"];
