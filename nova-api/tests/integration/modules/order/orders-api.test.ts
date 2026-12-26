@@ -50,6 +50,7 @@ let userTwoToken = "";
 let categoryId = "";
 let productId = "";
 let addressId = "";
+let userTwoAddressId = "";
 
 const auth = (token: string) => ({
     Authorization: `Bearer ${token}`,
@@ -79,14 +80,10 @@ async function createUser(
     };
 }
 
-async function createCartItem(quantity = 2) {
+async function createCartItemFor(userId: string, quantity = 2) {
     const cart = await prisma.cart.upsert({
-        where: {
-            userId: userOneId,
-        },
-        create: {
-            userId: userOneId,
-        },
+        where: { userId },
+        create: { userId },
         update: {},
     });
 
@@ -99,13 +96,21 @@ async function createCartItem(quantity = 2) {
     });
 }
 
-function createOrder() {
+async function createCartItem(quantity = 2) {
+    await createCartItemFor(userOneId, quantity);
+}
+
+function createOrderFor(token: string, deliveryAddressId: string) {
     return request(app)
         .post("/orders")
-        .set(auth(userOneToken))
+        .set(auth(token))
         .send({
-            addressId,
+            addressId: deliveryAddressId,
         });
+}
+
+function createOrder() {
+    return createOrderFor(userOneToken, addressId);
 }
 
 describe("Orders API Integration", () => {
@@ -169,18 +174,34 @@ describe("Orders API Integration", () => {
         });
 
         addressId = address.id;
+
+        const userTwoAddress = await prisma.address.create({
+            data: {
+                userId: userTwoId,
+                title: "Home",
+                receiverName: "Second Test Receiver",
+                receiverPhone: "09120000001",
+                province: "Tehran",
+                city: "Tehran",
+                address: "Second Test Street",
+                postalCode: "1234567891",
+                isDefault: true,
+            },
+        });
+
+        userTwoAddressId = userTwoAddress.id;
     });
 
     beforeEach(async () => {
         await prisma.order.deleteMany({
             where: {
-                userId: userOneId,
+                userId: { in: [userOneId, userTwoId] },
             },
         });
 
         await prisma.cart.deleteMany({
             where: {
-                userId: userOneId,
+                userId: { in: [userOneId, userTwoId] },
             },
         });
 
@@ -216,10 +237,10 @@ describe("Orders API Integration", () => {
                 },
             });
 
-            if (addressId) {
+            if (addressId || userTwoAddressId) {
                 await prisma.address.deleteMany({
                     where: {
-                        id: addressId,
+                        id: { in: [addressId, userTwoAddressId] },
                     },
                 });
             }
@@ -308,6 +329,64 @@ describe("Orders API Integration", () => {
             });
 
             expect(cart?.items).toHaveLength(0);
+        });
+
+        it("keeps stock and orders consistent for concurrent checkouts", async () => {
+            await createCartItemFor(userOneId, 7);
+            await createCartItemFor(userTwoId, 7);
+
+            const responses = await Promise.all([
+                createOrderFor(userOneToken, addressId),
+                createOrderFor(userTwoToken, userTwoAddressId),
+            ]);
+
+            expect(responses.map((response) => response.status).sort()).toEqual([
+                201,
+                409,
+            ]);
+
+            const rejected = responses.find((response) => response.status === 409);
+            expect(rejected).toBeDefined();
+            if (!rejected) {
+                throw new Error("Expected one concurrent checkout to be rejected");
+            }
+            expect(rejected.body.error.code).toBe("INSUFFICIENT_STOCK");
+
+            const product = await prisma.product.findUnique({
+                where: { id: productId },
+            });
+            expect(product).not.toBeNull();
+            if (!product) {
+                throw new Error("Expected the shared test product to exist");
+            }
+            expect(product.stock).toBe(3);
+            expect(product.stock).toBeGreaterThanOrEqual(0);
+
+            const orders = await prisma.order.findMany({
+                where: { userId: { in: [userOneId, userTwoId] } },
+                include: { items: true },
+            });
+            expect(orders).toHaveLength(1);
+            const [order] = orders;
+            expect(order).toBeDefined();
+            if (!order) {
+                throw new Error("Expected the winning checkout's order");
+            }
+            expect(order.items).toHaveLength(1);
+            const [orderItem] = order.items;
+            expect(orderItem).toBeDefined();
+            if (!orderItem) {
+                throw new Error("Expected the winning order to contain its item");
+            }
+            expect(orderItem.quantity).toBe(7);
+
+            const carts = await prisma.cart.findMany({
+                where: { userId: { in: [userOneId, userTwoId] } },
+                include: { items: true },
+            });
+            expect(carts.reduce((count, cart) => count + cart.items.length, 0)).toBe(
+                1,
+            );
         });
 
         it("rejects creating an order without a cart", async () => {
