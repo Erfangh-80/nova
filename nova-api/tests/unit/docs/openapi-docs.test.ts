@@ -8,6 +8,9 @@ import app from "../../../src/app.js";
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
+const EXPECTED_OPERATION_COUNT = 53;
+const EXPECTED_PATH_COUNT = 36;
+
 const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/": ["get"],
     "/health": ["get"],
@@ -143,7 +146,7 @@ describe("OpenAPI documentation", () => {
         expect(response.text).toContain("Nova API");
     });
 
-    it("documents all 52 operations with the expected methods", async () => {
+    it(`documents all ${EXPECTED_OPERATION_COUNT} operations with the expected methods`, async () => {
         const document = await fetchDocument();
         const paths = document.paths;
 
@@ -172,8 +175,8 @@ describe("OpenAPI documentation", () => {
             0,
         );
 
-        expect(operationCount).toBe(52);
-        expect(Object.keys(actualOperations)).toHaveLength(35);
+        expect(operationCount).toBe(EXPECTED_OPERATION_COUNT);
+        expect(Object.keys(actualOperations)).toHaveLength(EXPECTED_PATH_COUNT);
         expect(actualOperations).toEqual(EXPECTED_OPERATIONS);
     });
 
@@ -199,7 +202,7 @@ describe("OpenAPI documentation", () => {
             }
         }
 
-        expect(operationCount).toBe(52);
+        expect(operationCount).toBe(EXPECTED_OPERATION_COUNT);
     });
 
     it("declares the expected security requirements", async () => {
@@ -231,6 +234,10 @@ describe("OpenAPI documentation", () => {
         const mePatch = me.patch as JsonObject;
         expect(meGet.security).toEqual([{ bearerAuth: [] }]);
         expect(mePatch.security).toEqual([{ bearerAuth: [] }]);
+
+        const adminProducts = getPathItem(document, "/admin/products");
+        const adminProductsGet = adminProducts.get as JsonObject;
+        expect(adminProductsGet.security).toEqual([{ bearerAuth: [] }]);
 
         const adminDashboard = getPathItem(document, "/admin/dashboard");
         const dashboardGet = adminDashboard.get as JsonObject;
