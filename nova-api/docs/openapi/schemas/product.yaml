@@ -191,6 +191,7 @@ ProductDeletedResponse:
       required:
         - id
         - deleted
+        - imageIds
       additionalProperties: false
       properties:
         id:
@@ -199,3 +200,9 @@ ProductDeletedResponse:
         deleted:
           type: boolean
           const: true
+        imageIds:
+          type: array
+          description: IDs of image content cache entries associated with the deleted product.
+          items:
+            type: string
+            format: uuid

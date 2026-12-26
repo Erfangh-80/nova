@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import app from "../../../src/app.js";
 
-const HTTP_METHODS = ["get", "post", "patch", "delete"] as const;
+const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
 const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/": ["get"],
@@ -30,7 +30,10 @@ const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/products/{id}": ["get", "patch", "delete"],
     "/products/{productId}/images": ["get", "post"],
     "/products/{productId}/images/{imageId}": ["get", "patch", "delete"],
+    "/products/{productId}/images/{imageId}/file": ["put"],
     "/products/{productId}/images/{imageId}/primary": ["patch"],
+    "/products/{productId}/images/order": ["patch"],
+    "/media/products/{imageId}": ["get"],
     "/favorites": ["get", "post"],
     "/favorites/{productId}": ["delete"],
     "/cart": ["get", "delete"],
@@ -39,6 +42,7 @@ const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/orders": ["get", "post"],
     "/orders/{orderId}": ["get"],
     "/orders/{orderId}/cancel": ["post"],
+    "/admin/products": ["get"],
     "/admin/dashboard": ["get"],
     "/admin/orders/{orderId}/status": ["patch"],
 };
@@ -139,7 +143,7 @@ describe("OpenAPI documentation", () => {
         expect(response.text).toContain("Nova API");
     });
 
-    it("documents all 49 endpoints with the expected methods", async () => {
+    it("documents all 52 operations with the expected methods", async () => {
         const document = await fetchDocument();
         const paths = document.paths;
 
@@ -168,8 +172,8 @@ describe("OpenAPI documentation", () => {
             0,
         );
 
-        expect(operationCount).toBe(49);
-        expect(Object.keys(actualOperations)).toHaveLength(32);
+        expect(operationCount).toBe(52);
+        expect(Object.keys(actualOperations)).toHaveLength(35);
         expect(actualOperations).toEqual(EXPECTED_OPERATIONS);
     });
 
@@ -195,7 +199,7 @@ describe("OpenAPI documentation", () => {
             }
         }
 
-        expect(operationCount).toBe(49);
+        expect(operationCount).toBe(52);
     });
 
     it("declares the expected security requirements", async () => {

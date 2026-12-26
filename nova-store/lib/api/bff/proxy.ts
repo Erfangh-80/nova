@@ -21,5 +21,9 @@ export async function proxyPublic(request: Request, path: string, method: "GET" 
 }
 
 export async function readBody(request: Request): Promise<unknown> {
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.toLowerCase().startsWith("multipart/form-data")) {
+        return request.formData();
+    }
     return request.json();
 }

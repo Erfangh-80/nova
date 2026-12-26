@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -37,9 +37,10 @@ async function createProduct(slug = `image-product-${randomUUID()}`) {
     productIds.push(response.body.data.id as string);
     return response.body.data;
 }
-async function upload(productId: string, file = png(), key = randomUUID()) {
+async function upload(productId: string, file?: Buffer, key = randomUUID()) {
+    const imageBytes = file ?? await png();
     return request(app).post(`/products/${productId}/images`).set(auth()).set("Idempotency-Key", key)
-        .attach("file", file, { filename: "not-trusted.png", contentType: "image/png" });
+        .attach("file", imageBytes, { filename: "not-trusted.png", contentType: "image/png" });
 }
 async function addProductImage(productId: string) {
     const response = await upload(productId);
@@ -135,9 +136,16 @@ describe("Product image upload and lifecycle API", () => {
         expect(image.mimeType).toBe("image/webp");
         expect(image.width).toBe(4);
         expect(image.storageKey).toBeUndefined();
+        const imageRow = await prisma.productImage.findUnique({ where: { id: image.id }, select: { storageKey: true } });
+        expect(imageRow).not.toBeNull();
+        if (!imageRow) throw new Error("Uploaded image row was not persisted.");
+        expect(imageRow.storageKey).toMatch(/^[0-9a-f-]+\.webp$/i);
+        const storedBytes = await readFile(path.join(storagePath, imageRow.storageKey));
+        expect(storedBytes.subarray(8, 12).toString()).toBe("WEBP");
         const content = await request(app).get(image.url);
         expect(content.status).toBe(200);
         expect(content.headers["content-type"]).toMatch(/image\/webp/);
+        expect(content.headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
         expect(content.headers["x-content-type-options"]).toBe("nosniff");
         expect(Buffer.from(content.body).subarray(8, 12).toString()).toBe("WEBP");
     });
@@ -191,12 +199,23 @@ describe("Product image upload and lifecycle API", () => {
     it("replaces one file while preserving the image identity and replaces safely on retry", async () => {
         const product = await createProduct();
         const image = await addProductImage(product.id);
+        const initialRow = await prisma.productImage.findUnique({ where: { id: image.id }, select: { storageKey: true } });
+        expect(initialRow).not.toBeNull();
+        if (!initialRow) throw new Error("Uploaded image row was not persisted.");
+        const initialPath = path.join(storagePath, initialRow.storageKey);
+        await readFile(initialPath);
         const key = randomUUID();
         const replacePath = `/products/${product.id}/images/${image.id}/file`;
         const first = await request(app).put(replacePath).set(auth()).set("Idempotency-Key", key).attach("file", await png(6, 5), { filename: "replacement.png", contentType: "image/png" });
         expect(first.status).toBe(200);
         expect(first.body.data.id).toBe(image.id);
+        expect(first.body.data.url).toBe(image.url);
         expect(first.body.data.width).toBe(6);
+        await expect(readFile(initialPath)).rejects.toMatchObject({ code: "ENOENT" });
+        const replacementRow = await prisma.productImage.findUnique({ where: { id: image.id }, select: { storageKey: true } });
+        expect(replacementRow).not.toBeNull();
+        if (!replacementRow) throw new Error("Replacement image row was not persisted.");
+        expect((await readFile(path.join(storagePath, replacementRow.storageKey))).subarray(8, 12).toString()).toBe("WEBP");
         const retry = await request(app).put(replacePath).set(auth()).set("Idempotency-Key", key).attach("file", await png(), { filename: "replacement.png", contentType: "image/png" });
         expect(retry.status).toBe(200);
         expect(retry.body.data.width).toBe(6);
@@ -220,8 +239,13 @@ describe("Product image upload and lifecycle API", () => {
         const select = await request(app).patch(`/products/${product.id}/images/${b.id}/primary`).set(auth());
         expect(select.status).toBe(200);
         expect((await prisma.productImage.findMany({ where: { productId: product.id, isPrimary: true } })).map((row) => row.id)).toEqual([b.id]);
+        const bRow = await prisma.productImage.findUnique({ where: { id: b.id }, select: { storageKey: true } });
+        expect(bRow).not.toBeNull();
+        if (!bRow) throw new Error("Image row was not persisted.");
+        const bPath = path.join(storagePath, bRow.storageKey);
         const deleted = await request(app).delete(`/products/${product.id}/images/${b.id}`).set(auth());
         expect(deleted.status).toBe(200);
+        await expect(readFile(bPath)).rejects.toMatchObject({ code: "ENOENT" });
         expect((await prisma.productImage.findMany({ where: { productId: product.id, isPrimary: true } })).map((row) => row.id)).toEqual([a.id]);
         expect(await request(app).get(`/media/products/${b.id}`).then((res) => res.status)).toBe(404);
     });
@@ -232,6 +256,7 @@ describe("Product image upload and lifecycle API", () => {
         const before = (await filesystemProductImageStorage.list()).length;
         const deleted = await request(app).delete(`/products/${product.id}`).set(auth());
         expect(deleted.status).toBe(200);
+        expect(deleted.body.data).toEqual({ id: product.id, deleted: true, imageIds: [image.id] });
         expect(await filesystemProductImageStorage.list()).toHaveLength(before - 1);
         expect(await request(app).get(image.url).then((res) => res.status)).toBe(404);
     });

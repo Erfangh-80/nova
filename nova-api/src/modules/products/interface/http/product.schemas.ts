@@ -85,21 +85,21 @@ export const updateProductSchema = z
         },
     );
 
-export const listProductsQuerySchema = z
-    .object({
-        page: z.coerce.number().int().min(1).default(1),
+const productListFilters = {
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().min(1).max(100).optional(),
+    categoryId: z.string().uuid().optional(),
+    sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+};
 
-        limit: z.coerce.number().int().min(1).max(100).default(20),
+export const listProductsQuerySchema = z.object(productListFilters).strict();
 
-        search: z.string().trim().min(1).max(100).optional(),
-
-        categoryId: z.string().uuid().optional(),
-
-        sort: z
-            .enum(["newest", "price_asc", "price_desc"])
-            .default("newest"),
-    })
-    .strict();
+export const adminListProductsQuerySchema = z.object({
+    ...productListFilters,
+    status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
+    isActive: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+}).strict();
 
 export type CreateProductInput = z.infer<
     typeof createProductSchema

@@ -38,7 +38,7 @@ export type UpdateProductResult =
     | { success: true; product: Product }
     | { success: false; reason: "PRODUCT_NOT_FOUND" | "SLUG_ALREADY_EXISTS" | "CATEGORY_NOT_FOUND" };
 export type DeleteProductResult =
-    | { success: true; storageKeys: string[] }
+    | { success: true; storageKeys: string[]; imageIds: string[] }
     | { success: false; reason: "PRODUCT_NOT_FOUND" };
 export interface ProductRepository {
     create(data: CreateProductData, images?: ProductImageCreateData[]): Promise<CreateProductResult>;

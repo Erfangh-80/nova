@@ -391,6 +391,22 @@ parameters:
         - price_desc
       default: newest
 
+  ProductStatusFilterParam:
+    name: status
+    in: query
+    required: false
+    description: Optional product publication status filter. Omit to include drafts and published products.
+    schema:
+      $ref: "./product.yaml#/ProductStatus"
+
+  ProductActiveFilterParam:
+    name: isActive
+    in: query
+    required: false
+    description: Optional active-state filter. Omit to include active and inactive products.
+    schema:
+      type: boolean
+
   CategoryIdPathParam:
     name: id
     in: path

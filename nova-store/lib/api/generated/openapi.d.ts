@@ -399,7 +399,7 @@ export interface paths {
         put?: never;
         /**
          * Create a product
-         * @description Admin-only. Requires a valid Bearer token and an active user whose current database role is ADMIN. Strict body. Price accepts string or number.
+         * @description Admin-only. Requires a valid Bearer token and an active user whose current database role is ADMIN. Accepts application/json or multipart/form-data. Multipart embeds the JSON product document in `product` and accepts up to ten repeated `images` file fields. If image storage or the database write fails, stored objects are compensated; orphan reconciliation handles a failed compensating delete. Price accepts string or number.
          */
         post: operations["createProduct"];
         delete?: never;
@@ -427,7 +427,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a product
-         * @description Admin-only. Returns 200 with a deletion marker. A Prisma foreign-key restriction (for example a product present in a cart) reaches the global handler as 500.
+         * @description Admin-only. Returns the deleted product ID and every associated public image ID (not storage keys), allowing the storefront to immediately expire product and media cache entries. A Prisma foreign-key restriction (for example a product present in a cart) reaches the global handler as 500.
          */
         delete: operations["deleteProduct"];
         options?: never;
@@ -450,14 +450,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List product images
-         * @description Public endpoint. Validates productId with the controller UUID regex. Does not check product existence; an unknown product returns an empty list.
+         * List images for a product
+         * @description Public metadata only. Internal storage keys are not returned.
          */
         get: operations["listProductImages"];
         put?: never;
         /**
-         * Add a product image
-         * @description Admin-only. Stores image metadata only (storageKey); no file upload exists. The first image for a product becomes primary automatically. sortOrder defaults to the current image count when omitted.
+         * Upload an image to a product
+         * @description Admin-only multipart upload. Send one file field named file and a unique UUID Idempotency-Key header. Actual content is decoded and checked; JPEG, PNG, and WebP are normalized to sanitized WebP. The first image becomes primary unless isPrimary=true. Limits are configurable by environment.
          */
         post: operations["addProductImage"];
         delete?: never;
@@ -478,25 +478,44 @@ export interface paths {
             };
             cookie?: never;
         };
-        /**
-         * Get one product image
-         * @description Public endpoint. Both path IDs must pass the controller UUID regex and the image must belong to the product.
-         */
+        /** Get public image metadata */
         get: operations["getProductImage"];
         put?: never;
         post?: never;
         /**
-         * Delete a product image
-         * @description Admin-only. If a primary image is deleted, the next image by sortOrder then createdAt becomes primary. Returns 200 with a deletion marker.
+         * Delete an image
+         * @description Deletes metadata transactionally, then removes the physical object; orphan cleanup reconciles failed physical deletes.
          */
         delete: operations["deleteProductImage"];
         options?: never;
         head?: never;
-        /**
-         * Update image metadata
-         * @description Admin-only. Strict body with at least one property.
-         */
+        /** Update image alt text or order index */
         patch: operations["updateProductImage"];
+        trace?: never;
+    };
+    "/products/{productId}/images/{imageId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product identifier. The controller validates this regex (case-insensitive). */
+                productId: components["parameters"]["ImageProductIdPathParam"];
+                /** @description Image identifier. The controller validates this regex (case-insensitive). */
+                imageId: components["parameters"]["ImageIdPathParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace image file, retaining image identity and ordering
+         * @description Admin-only multipart upload. Send one file field named file and a unique UUID Idempotency-Key. New file is stored before the DB pointer is switched; failed DB writes remove the new object. Old-object deletion is reconciled.
+         */
+        put: operations["replaceProductImageFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/products/{productId}/images/{imageId}/primary": {
@@ -518,10 +537,56 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Set an image as primary
-         * @description Admin-only. Unsets other primary images for the product and marks this image primary. No request body.
+         * Select the primary image
+         * @description Admin-only. Database partial unique index guarantees at most one primary per product.
          */
         patch: operations["setPrimaryProductImage"];
+        trace?: never;
+    };
+    "/products/{productId}/images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product identifier. The controller validates this regex (case-insensitive). */
+                productId: components["parameters"]["ImageProductIdPathParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Reorder a product's complete image set
+         * @description Admin-only. imageIds must contain every image belonging to this product exactly once.
+         */
+        patch: operations["reorderProductImages"];
+        trace?: never;
+    };
+    "/media/products/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Image identifier. The controller validates this regex (case-insensitive). */
+                imageId: components["parameters"]["ImageIdPathParam"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Deliver sanitized public image bytes
+         * @description Public stable identifier route resolves only an image ID stored in the database; no filesystem path is accepted. Responses revalidate at the browser and storefront HTTP-cache layers because bytes can be replaced while the image ID remains stable.
+         */
+        get: operations["getProductImageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/favorites": {
@@ -706,6 +771,26 @@ export interface paths {
          * @description Cancels an order owned by the user only when status is PENDING. Sets status CANCELLED and cancelledAt, and restores stock for items that still reference a product. No request body.
          */
         post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List products for administration
+         * @description Admin-only paginated listing. Unlike GET /products, this endpoint does not force publication or active-state filters. Omit status and isActive to include all publication states and active/inactive products. Search matches product name or description; category, sort, page, and limit are optional.
+         */
+        get: operations["listAdminProducts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1136,7 +1221,7 @@ export interface components {
         };
         /** @enum {string} */
         ProductStatus: "DRAFT" | "PUBLISHED";
-        /** @description Public product contract. Relations (category, images, favorites, cartItems, orderItems) are not returned. */
+        /** @description Public product contract including ordered public image metadata. Internal storage keys and filesystem paths are never returned. */
         Product: {
             /** Format: uuid */
             id: string;
@@ -1154,6 +1239,7 @@ export interface components {
             isActive: boolean;
             /** Format: uuid */
             categoryId: string;
+            images: components["schemas"]["ProductImage"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1205,35 +1291,30 @@ export interface components {
                 id: string;
                 /** @constant */
                 deleted: true;
+                /** @description IDs of image content cache entries associated with the deleted product. */
+                imageIds: string[];
             };
         };
-        /** @description Product image metadata stored in Prisma. Only storageKey is stored; no URL or upload is provided. */
+        /** @description Public image metadata. Internal storage keys and filesystem paths are never returned. */
         ProductImage: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             productId: string;
-            storageKey: string;
+            /**
+             * Format: uri-reference
+             * @description Stable public relative URL, for example /media/products/{imageId}.
+             */
+            url: string;
+            /** @constant */
+            mimeType: "image/webp";
+            width: number;
+            height: number;
             altText: string | null;
             sortOrder: number;
             isPrimary: boolean;
             /** Format: date-time */
             createdAt: string;
-        };
-        /** @description Strict body. Unknown properties are rejected. */
-        AddProductImageRequest: {
-            /** @description Trimmed before validation. Storage key only; no file upload endpoint exists. */
-            storageKey: string;
-            /** @description Optional and nullable. Trimmed before validation. */
-            altText?: string | null;
-            /** @description Optional. Defaults to the current image count for the product. */
-            sortOrder?: number;
-        };
-        /** @description Strict body. Unknown properties are rejected. At least one property is required. */
-        UpdateProductImageRequest: {
-            /** @description Optional and nullable. Trimmed before validation. */
-            altText?: string | null;
-            sortOrder?: number;
         };
         ProductImageResponse: {
             data: components["schemas"]["ProductImage"];
@@ -1248,6 +1329,27 @@ export interface components {
                 /** @constant */
                 deleted: true;
             };
+        };
+        ProductImageOrderRequest: {
+            /** @description Complete list of this product's image IDs in the desired order. */
+            imageIds: string[];
+        };
+        ProductImageMultipartUpload: {
+            /** Format: binary */
+            file: string;
+            altText?: string;
+            sortOrder?: number;
+            isPrimary?: boolean;
+        };
+        ProductCreateMultipartUpload: {
+            /** @description JSON-encoded CreateProductRequest. */
+            product: string;
+            /** @description Repeat the images field for each image; each is normalized to WebP. */
+            images?: string[];
+            /** @default 0 */
+            primaryIndex: number;
+            /** @description Optional JSON string array aligned with images, max 500 chars per item. */
+            altTexts?: string;
         };
         Favorite: {
             /** Format: uuid */
@@ -1376,6 +1478,7 @@ export interface components {
             /** @description Raw product price string with trailing zeros trimmed (variable decimal representation). */
             price: string;
             stock: number;
+            images: components["schemas"]["ProductImage"][];
         };
         CartItem: {
             /** Format: uuid */
@@ -1413,6 +1516,8 @@ export interface components {
             quantity: number;
             /** @description Fixed two-decimal string. */
             lineTotal: string;
+            /** @description Current product images, or an empty array if the product was deleted. */
+            images: components["schemas"]["ProductImage"][];
         };
         DashboardUserStats: {
             total: number;
@@ -1546,6 +1651,10 @@ export interface components {
         CartProductIdPathParam: string;
         /** @description Order UUID validated by Zod before the handler runs. */
         OrderIdPathParam: string;
+        /** @description Optional product publication status filter. Omit to include drafts and published products. */
+        ProductStatusFilterParam: components["schemas"]["ProductStatus"];
+        /** @description Optional active-state filter. Omit to include active and inactive products. */
+        ProductActiveFilterParam: boolean;
     };
     requestBodies: never;
     headers: never;
@@ -2485,6 +2594,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateProductRequest"];
+                "multipart/form-data": components["schemas"]["ProductCreateMultipartUpload"];
             };
         };
         responses: {
@@ -2525,6 +2635,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CodeOnlyErrorResponse"];
                 };
+            };
+            /** @description One or more uploaded images exceed the configured upload limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -2666,7 +2783,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Product images ordered by sortOrder asc, createdAt asc. */
+            /** @description Ordered image metadata. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2675,7 +2792,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageListResponse"];
                 };
             };
-            /** @description Invalid productId format (INVALID_PARAMETER). */
+            /** @description Invalid product ID. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2690,7 +2807,10 @@ export interface operations {
     addProductImage: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Reuse the same key when retrying this exact upload. */
+                "Idempotency-Key": string;
+            };
             path: {
                 /** @description Product identifier. The controller validates this regex (case-insensitive). */
                 productId: components["parameters"]["ImageProductIdPathParam"];
@@ -2699,11 +2819,20 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AddProductImageRequest"];
+                "multipart/form-data": components["schemas"]["ProductImageMultipartUpload"];
             };
         };
         responses: {
-            /** @description Image added. */
+            /** @description Idempotent replay; previously created image returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageResponse"];
+                };
+            };
+            /** @description Uploaded image. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2712,25 +2841,35 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageResponse"];
                 };
             };
-            /** @description INVALID_PARAMETER (path format) or VALIDATION_ERROR (strict body). */
+            /** @description Invalid file, type, field, ID, or idempotency key. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"] | components["schemas"]["ValidationErrorResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Product not found (PRODUCT_NOT_FOUND). */
+            /** @description Product not found. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                content?: never;
+            };
+            /** @description Idempotency key conflicts with a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content?: never;
+            };
+            /** @description File exceeds configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -2749,7 +2888,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Image found. */
+            /** @description Image metadata. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2758,23 +2897,19 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageResponse"];
                 };
             };
-            /** @description Invalid productId or imageId format (INVALID_PARAMETER). */
+            /** @description Invalid path ID. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
-                };
+                content?: never;
             };
-            /** @description Image not found for this product (IMAGE_NOT_FOUND). */
+            /** @description Image not found for this product. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
-                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -2802,25 +2937,21 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageDeletedResponse"];
                 };
             };
-            /** @description Invalid productId or imageId format (INVALID_PARAMETER). */
+            /** @description Invalid path ID. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Image not found for this product (IMAGE_NOT_FOUND). */
+            /** @description Image not found for this product. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
-                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -2839,11 +2970,14 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateProductImageRequest"];
+                "application/json": {
+                    altText?: string | null;
+                    sortOrder?: number;
+                };
             };
         };
         responses: {
-            /** @description Image updated. */
+            /** @description Updated image metadata. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2852,25 +2986,83 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageResponse"];
                 };
             };
-            /** @description INVALID_PARAMETER (path format) or VALIDATION_ERROR (strict body). */
+            /** @description Invalid request. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"] | components["schemas"]["ValidationErrorResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Image not found for this product (IMAGE_NOT_FOUND). */
+            /** @description Image not found for this product. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                content?: never;
+            };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    replaceProductImageFile: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Product identifier. The controller validates this regex (case-insensitive). */
+                productId: components["parameters"]["ImageProductIdPathParam"];
+                /** @description Image identifier. The controller validates this regex (case-insensitive). */
+                imageId: components["parameters"]["ImageIdPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProductImageMultipartUpload"];
+            };
+        };
+        responses: {
+            /** @description Replaced image metadata or idempotent replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["ProductImageResponse"];
+                };
+            };
+            /** @description Invalid file or request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Image not found for this product. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency key conflicts with a different image. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description File exceeds configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -2889,7 +3081,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Primary image updated. */
+            /** @description Newly selected primary image. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2898,25 +3090,106 @@ export interface operations {
                     "application/json": components["schemas"]["ProductImageResponse"];
                 };
             };
-            /** @description Invalid productId or imageId format (INVALID_PARAMETER). */
+            /** @description Invalid path ID. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Image not found for this product (IMAGE_NOT_FOUND). */
+            /** @description Image not found for this product. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                content?: never;
+            };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    reorderProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product identifier. The controller validates this regex (case-insensitive). */
+                productId: components["parameters"]["ImageProductIdPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductImageOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Images in requested order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["ProductImageListResponse"];
+                };
+            };
+            /** @description Invalid or incomplete image ID set. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Product not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getProductImageContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Image identifier. The controller validates this regex (case-insensitive). */
+                imageId: components["parameters"]["ImageIdPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized image content. */
+            200: {
+                headers: {
+                    /** @description Browser caches must revalidate this mutable image URL on every use. */
+                    "Cache-Control"?: "public, max-age=0, must-revalidate";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Invalid image ID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Image record or physical file not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             500: components["responses"]["InternalServerError"];
         };
@@ -3362,6 +3635,45 @@ export interface operations {
                     "application/json": components["schemas"]["CodeOnlyErrorResponse"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listAdminProducts: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-based). Coerced from the query string. */
+                page?: components["parameters"]["PageParam"];
+                /** @description Items per page (1-100). Coerced from the query string. */
+                limit?: components["parameters"]["LimitParam"];
+                /** @description Case-insensitive contains search. Trimmed; 1-100 characters. */
+                search?: components["parameters"]["SearchParam"];
+                /** @description Filter products by category UUID. */
+                categoryId?: components["parameters"]["ProductCategoryIdParam"];
+                /** @description Sort order. Defaults to newest. */
+                sort?: components["parameters"]["ProductSortParam"];
+                /** @description Optional product publication status filter. Omit to include drafts and published products. */
+                status?: components["parameters"]["ProductStatusFilterParam"];
+                /** @description Optional active-state filter. Omit to include active and inactive products. */
+                isActive?: components["parameters"]["ProductActiveFilterParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated products matching the optional management filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListResponse"];
+                };
+            };
+            400: components["responses"]["FieldValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalServerError"];
         };
     };

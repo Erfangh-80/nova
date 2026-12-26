@@ -1,6 +1,6 @@
 import type { PrismaClient } from "../../../../generated/prisma/client.js";
 import type { ProductImage as PrismaProductImage } from "../../../../generated/prisma/client.js";
-import { Prisma } from "../../../../generated/prisma/client.js";
+import type { Prisma } from "../../../../generated/prisma/client.js";
 
 import type {
     AddFavoriteResult,
@@ -115,7 +115,17 @@ export function createPrismaFavoriteRepository(
             const favorites = await prisma.favorite.findMany({
                 where: { userId },
                 include: {
-                    product: true,
+                    product: {
+                        include: {
+                            images: {
+                                orderBy: [
+                                    { sortOrder: "asc" },
+                                    { createdAt: "asc" },
+                                    { id: "asc" },
+                                ],
+                            },
+                        },
+                    },
                 },
                 orderBy: {
                     createdAt: "desc",

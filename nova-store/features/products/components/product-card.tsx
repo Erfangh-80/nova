@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { ProductImageFallback } from "./product-image-fallback";
+import { ProductImageView } from "./product-image-view";
+import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -18,6 +19,7 @@ export function ProductCard({
 }) {
     const productHref = `/products/${encodeURIComponent(product.id)}`;
     const isSlider = variant === "slider";
+    const primaryImage = primaryProductImage(product.images);
 
     return (
         <article
@@ -33,7 +35,7 @@ export function ProductCard({
                 aria-label={`مشاهده ${product.name}`}
                 className="relative block aspect-square overflow-hidden bg-muted/20"
             >
-                <ProductImageFallback className="size-full" />
+                <ProductImageView image={primaryImage} productName={product.name} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 25vw" />
             </Link>
 
             <div className="p-3 sm:p-4">

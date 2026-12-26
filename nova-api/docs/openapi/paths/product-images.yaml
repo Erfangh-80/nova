@@ -214,14 +214,15 @@ productImageContent:
     operationId: getProductImageContent
     tags: [Product Images]
     summary: Deliver sanitized public image bytes
-    description: Public immutable identifier route resolves only an image ID stored in the database; no filesystem path is accepted.
+    description: Public stable identifier route resolves only an image ID stored in the database; no filesystem path is accepted. Responses revalidate at the browser and storefront HTTP-cache layers because bytes can be replaced while the image ID remains stable.
     security: []
     responses:
       '200':
         description: Sanitized image content.
         headers:
           Cache-Control:
-            schema: { type: string }
+            description: Browser caches must revalidate this mutable image URL on every use.
+            schema: { type: string, const: "public, max-age=0, must-revalidate" }
           X-Content-Type-Options:
             schema: { type: string, const: nosniff }
         content:

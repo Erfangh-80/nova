@@ -41,7 +41,7 @@ tags:
   - name: Orders
     description: Current user order creation, listing, lookup and cancellation.
   - name: Admin
-    description: Admin dashboard statistics and order status management.
+    description: Admin product management, dashboard statistics, and order status management.
 
 paths:
   /:
@@ -110,6 +110,8 @@ paths:
     $ref: "./paths/orders.yaml#/orderById"
   /orders/{orderId}/cancel:
     $ref: "./paths/orders.yaml#/orderCancel"
+  /admin/products:
+    $ref: "./paths/admin.yaml#/adminProducts"
   /admin/dashboard:
     $ref: "./paths/admin.yaml#/adminDashboard"
   /admin/orders/{orderId}/status:

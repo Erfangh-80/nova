@@ -331,6 +331,86 @@ describe("Products API", () => {
         expect(response.body.error.code).toBe("FORBIDDEN");
     });
 
+    it("allows only active administrators to list all products with optional filters and pagination", async () => {
+        const regularUser = await createAuthenticatedUser("USER");
+        const unauthenticated = await request(app).get("/admin/products");
+        expect(unauthenticated.status).toBe(401);
+
+        const forbidden = await request(app)
+            .get("/admin/products")
+            .set("Authorization", `Bearer ${regularUser.accessToken}`);
+        expect(forbidden.status).toBe(403);
+        expect(forbidden.body.error.code).toBe("FORBIDDEN");
+
+        const unique = `admin-list-${randomUUID().slice(0, 8)}`;
+        const draft = await createProduct({ name: `${unique} draft`, slug: `${unique}-draft`, price: "300", status: "DRAFT", isActive: true });
+        const inactive = await createProduct({ name: `${unique} inactive`, slug: `${unique}-inactive`, price: "100", status: "PUBLISHED", isActive: false });
+        const published = await createProduct({ name: `${unique} published`, slug: `${unique}-published`, price: "200", status: "PUBLISHED", isActive: true });
+
+        const all = await request(app)
+            .get("/admin/products")
+            .set("Authorization", `Bearer ${accessToken}`)
+            .query({ search: unique, categoryId, sort: "price_asc", page: 1, limit: 2 });
+        expect(all.status).toBe(200);
+        expect(all.body.data.map((product: { id: string }) => product.id)).toEqual([inactive.body.data.id, published.body.data.id]);
+        expect(all.body.meta).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
+
+        const drafts = await request(app)
+            .get("/admin/products")
+            .set("Authorization", `Bearer ${accessToken}`)
+            .query({ search: unique, status: "DRAFT" });
+        expect(drafts.status).toBe(200);
+        expect(drafts.body.data.map((product: { id: string }) => product.id)).toEqual([draft.body.data.id]);
+
+        const inactiveOnly = await request(app)
+            .get("/admin/products")
+            .set("Authorization", `Bearer ${accessToken}`)
+            .query({ search: unique, isActive: "false" });
+        expect(inactiveOnly.status).toBe(200);
+        expect(inactiveOnly.body.data.map((product: { id: string }) => product.id)).toEqual([inactive.body.data.id]);
+
+        const publicList = await request(app)
+            .get("/products")
+            .query({ search: unique, categoryId });
+        expect(publicList.status).toBe(200);
+        expect(publicList.body.data.map((product: { id: string }) => product.id)).toEqual([published.body.data.id]);
+
+        const invalidBoolean = await request(app)
+            .get("/admin/products")
+            .set("Authorization", `Bearer ${accessToken}`)
+            .query({ isActive: "yes" });
+        expect(invalidBoolean.status).toBe(400);
+        expect(invalidBoolean.body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("makes products public only while they are published and active", async () => {
+        const created = await createProduct({ status: "DRAFT" });
+        expect(created.status).toBe(201);
+        const id = created.body.data.id as string;
+
+        expect((await request(app).get(`/products/${id}`)).status).toBe(404);
+        const published = await request(app)
+            .patch(`/products/${id}`)
+            .set("Authorization", `Bearer ${accessToken}`)
+            .send({ status: "PUBLISHED" });
+        expect(published.status).toBe(200);
+        expect((await request(app).get(`/products/${id}`)).status).toBe(200);
+
+        const drafted = await request(app)
+            .patch(`/products/${id}`)
+            .set("Authorization", `Bearer ${accessToken}`)
+            .send({ status: "DRAFT" });
+        expect(drafted.status).toBe(200);
+        expect((await request(app).get(`/products/${id}`)).status).toBe(404);
+
+        const republished = await request(app)
+            .patch(`/products/${id}`)
+            .set("Authorization", `Bearer ${accessToken}`)
+            .send({ status: "PUBLISHED", isActive: false });
+        expect(republished.status).toBe(200);
+        expect((await request(app).get(`/products/${id}`)).status).toBe(404);
+    });
+
     // Product validation
 
     it("validates create payload", async () => {
@@ -422,6 +502,7 @@ describe("Products API", () => {
         expect(deleted.body.data).toMatchObject({
             id,
             deleted: true,
+            imageIds: [],
         });
 
         createdProductIds.splice(

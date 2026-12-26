@@ -254,7 +254,13 @@ export function createProductController(
                 await Promise.all(result.storageKeys.map((key) => imageStorage.delete(key).catch((error: unknown) => {
                     console.error("Product image orphan cleanup deferred", { key, error });
                 })));
-                res.status(200).json({ data: { id: req.params.id, deleted: true } });
+                res.status(200).json({
+                    data: {
+                        id: getRouteParam(req.params.id),
+                        deleted: true,
+                        imageIds: result.imageIds,
+                    },
+                });
             } catch (error) {
                 next(error);
             }

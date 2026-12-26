@@ -336,9 +336,10 @@ productById:
       - Products
     summary: Delete a product
     description: >-
-      Admin-only. Returns 200 with a deletion marker. A Prisma foreign-key
-      restriction (for example a product present in a cart) reaches the global
-      handler as 500.
+      Admin-only. Returns the deleted product ID and every associated public
+      image ID (not storage keys), allowing the storefront to immediately expire
+      product and media cache entries. A Prisma foreign-key restriction (for
+      example a product present in a cart) reaches the global handler as 500.
     security:
       - bearerAuth: []
     responses:
@@ -355,6 +356,7 @@ productById:
                   data:
                     id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
                     deleted: true
+                    imageIds: []
       '401':
         $ref: "../schemas/common.yaml#/responses/Unauthorized"
       '403':
