@@ -14,10 +14,14 @@ export function ProductDetail({
     product,
     category,
     relatedProducts,
+    categoryError = false,
+    relatedError = false,
 }: {
     product: Product;
     category?: Category;
     relatedProducts: Product[];
+    categoryError?: boolean;
+    relatedError?: boolean;
 }) {
     const inStock = product.stock > 0;
 
@@ -59,7 +63,7 @@ export function ProductDetail({
                                 >
                                     {category.name}
                                 </Link>
-                            ) : null}
+                            ) : categoryError ? <span role="status" className="text-xs text-rose-600">دسته‌بندی محصول دریافت نشد.</span> : null}
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
                                 <Barcode aria-hidden="true" className="size-3.5" />
                                 کد محصول
@@ -115,7 +119,7 @@ export function ProductDetail({
                     </div>
                 </div>
 
-                {relatedProducts.length > 0 ? (
+                {relatedError ? <p role="status" className="mt-12 border-t border-border pt-8 text-sm text-slate-500">محصولات مرتبط در حال حاضر قابل دریافت نیستند.</p> : relatedProducts.length > 0 ? (
                     <section className="mt-12 border-t border-border pt-8 sm:mt-16 sm:pt-10" aria-label="محصولات مرتبط">
                         <ProductSlider
                             products={relatedProducts}

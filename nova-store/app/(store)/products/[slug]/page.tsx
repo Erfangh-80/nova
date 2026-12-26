@@ -58,6 +58,8 @@ export default async function ProductPage({ params }: Props) {
             product={product}
             category={category}
             relatedProducts={relatedProducts}
+            categoryError={categoryResult.status === "rejected"}
+            relatedError={relatedResult.status === "rejected"}
         />
     );
 }

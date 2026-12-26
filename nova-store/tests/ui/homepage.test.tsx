@@ -108,7 +108,7 @@ function isSupportedHref(href: string): boolean {
 describe("redesigned homepage, navigation, and footer", () => {
     it("loads API-backed categories and three distinct product collections large enough to navigate", async () => {
         setupApi();
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
 
         expect(catalogMocks.getAllPublicCategories).toHaveBeenCalledTimes(1);
         expect(catalogMocks.getHomepageProducts).toHaveBeenCalledTimes(3);
@@ -140,7 +140,7 @@ describe("redesigned homepage, navigation, and footer", () => {
         }));
         setupApi({ categories });
 
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
         const categoryLinks = home.match(/<a(?=[^>]*data-category-index=)[^>]*>/g) ?? [];
 
         expect(categoryLinks).toHaveLength(categories.length);
@@ -155,7 +155,7 @@ describe("redesigned homepage, navigation, and footer", () => {
             affordable: [product, affordableProduct, moreProduct, ...makeAdditionalProducts("affordable-unique", 4)],
             more: [],
         });
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
 
         expect(home).toContain("محصول جدید واقعی");
         expect(home).toContain("محصول با قیمت کمتر");
@@ -165,7 +165,7 @@ describe("redesigned homepage, navigation, and footer", () => {
 
     it("does not invent category or product content when the public API returns empty collections", async () => {
         setupApi({ categories: [], newest: [], affordable: [], more: [] });
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
 
         expect(home).toContain("هنوز دسته‌بندی‌ای برای نمایش وجود ندارد");
         expect(home).not.toContain("محصولی برای نمایش در این بخش پیدا نشد");
@@ -176,7 +176,7 @@ describe("redesigned homepage, navigation, and footer", () => {
 
     it("shows independent API error states for categories and product collections", async () => {
         setupApi({ failCategories: true, failProducts: true });
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
 
         expect(home).toContain("دریافت دسته‌بندی‌ها در حال حاضر ممکن نیست");
         expect(home).toContain("دریافت محصولات در حال حاضر ممکن نیست");
@@ -184,7 +184,7 @@ describe("redesigned homepage, navigation, and footer", () => {
 
     it("uses a responsive editorial hero and factual catalog banner without fabricated campaign claims", async () => {
         setupApi();
-        const home = renderToStaticMarkup(await HomePage());
+        const home = renderToStaticMarkup(<QueryProvider>{await HomePage()}</QueryProvider>);
         expect(home).toContain("انتخاب محصولات");
         expect(home).toContain("Cinematic-Smartphone.png");
         expect(home).toContain("جست‌وجو را از دستهٔ موردنیازتان شروع کنید");

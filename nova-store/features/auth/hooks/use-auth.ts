@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getBrowserApiClient } from "@/lib/api/browser";
@@ -31,12 +32,26 @@ async function fetchCurrentUser(): Promise<PublicUser | null> {
  * cookies automatically; token values are never read by this hook.
  */
 export function useSession() {
-    return useQuery({
+    const queryClient = useQueryClient();
+    const query = useQuery({
         queryKey: queryKeys.auth.session(),
         queryFn: fetchCurrentUser,
         staleTime: 0,
         refetchOnWindowFocus: true,
     });
+
+    useEffect(() => {
+        if (!query.isSuccess || query.data !== null) return;
+        const hasPrivateData = queryClient.getQueryCache().getAll().some(
+            (entry) => entry.queryKey[0] !== "auth",
+        );
+        if (hasPrivateData) {
+            clearQueryCache(queryClient);
+            queryClient.setQueryData(queryKeys.auth.session(), null);
+        }
+    }, [query.data, query.isSuccess, queryClient]);
+
+    return query;
 }
 
 export function useLogin() {

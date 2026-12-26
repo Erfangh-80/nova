@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -57,6 +59,10 @@ const activeFilters: ProductListFilters = {
     page: 3,
 };
 
+function renderWithQueryProvider(element: ReactNode) {
+    return renderToStaticMarkup(<QueryProvider>{element}</QueryProvider>);
+}
+
 describe("product browsing filters and detail presentation", () => {
     it("preserves combined search, category, and sort state as filters change", () => {
         const removeCategory = new URL(
@@ -97,7 +103,7 @@ describe("product browsing filters and detail presentation", () => {
     });
 
     it("renders a single search submit action and leaves Enter as the native form submission", () => {
-        const markup = renderToStaticMarkup(
+        const markup = renderWithQueryProvider(
             <ProductsView
                 products={[product]}
                 categories={[rootCategory, childCategory]}
@@ -122,7 +128,7 @@ describe("product browsing filters and detail presentation", () => {
     });
 
     it("renders a sticky desktop category sidebar and an accessible mobile drawer", () => {
-        const markup = renderToStaticMarkup(
+        const markup = renderWithQueryProvider(
             <ProductFilterSidebar
                 categories={[rootCategory, childCategory]}
                 filters={activeFilters}
@@ -141,7 +147,7 @@ describe("product browsing filters and detail presentation", () => {
     });
 
     it("shows removable active filter chips while retaining the other filter", () => {
-        const markup = renderToStaticMarkup(
+        const markup = renderWithQueryProvider(
             <ProductsView
                 products={[product]}
                 meta={{ page: 3, limit: 20, total: 1, totalPages: 1 }}
@@ -159,7 +165,7 @@ describe("product browsing filters and detail presentation", () => {
     });
 
     it("presents only available product details and gracefully handles missing description", () => {
-        const detail = renderToStaticMarkup(
+        const detail = renderWithQueryProvider(
             <ProductDetail product={product} category={childCategory} relatedProducts={[]} />,
         );
         expect(detail).toContain("کتری برقی دماوند");
@@ -176,7 +182,7 @@ describe("product browsing filters and detail presentation", () => {
             expect(detail).not.toContain(unsupported);
         }
 
-        const withoutDescription = renderToStaticMarkup(
+        const withoutDescription = renderWithQueryProvider(
             <ProductDetail product={{ ...product, description: null }} relatedProducts={[]} />,
         );
         expect(withoutDescription).toContain("توضیحی برای این محصول ثبت نشده است");

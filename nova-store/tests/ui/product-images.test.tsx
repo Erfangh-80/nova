@@ -8,6 +8,7 @@ import type { ApiSchemas } from "@/lib/api/types";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => <a href={href} {...props}>{children}</a> }));
 import { ProductCard } from "@/features/products/components/product-card";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { ProductImageGallery } from "@/features/products/components/product-image-gallery";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -33,7 +34,7 @@ let host: HTMLDivElement | undefined;
 
 describe("storefront product image rendering", () => {
     it("renders the primary server image in product cards with descriptive alt text", () => {
-        const markup = renderToStaticMarkup(<ProductCard product={product} />);
+        const markup = renderToStaticMarkup(<QueryProvider><ProductCard product={product} /></QueryProvider>);
         expect(markup).toContain("نمای جلو");
         expect(markup).toContain('src="/api/media/products/cccccccc-cccc-4ccc-8ccc-cccccccccccc"');
         expect(markup).not.toContain("/_next/image");
@@ -53,7 +54,7 @@ describe("storefront product image rendering", () => {
     });
 
     it("uses the existing accessible fallback only when no product image exists", () => {
-        const markup = renderToStaticMarkup(<ProductCard product={{ ...product, images: [] }} />);
+        const markup = renderToStaticMarkup(<QueryProvider><ProductCard product={{ ...product, images: [] }} /></QueryProvider>);
         expect(markup).toContain("تصویر این محصول در فروشگاه موجود نیست");
         expect(markup).not.toContain("/api/media/products/");
     });

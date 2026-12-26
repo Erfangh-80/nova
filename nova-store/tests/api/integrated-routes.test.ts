@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const revalidateTag = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidateTag }));
 import { GET as cartRoute } from "@/app/api/cart/route";
+import { PATCH as passwordRoute } from "@/app/api/users/me/password/route";
 import { PATCH as adminStatusRoute } from "@/app/api/admin/orders/[orderId]/status/route";
 import { GET as adminProductsRoute } from "@/app/api/admin/products/route";
 import { POST as productCreateRoute } from "@/app/api/products/route";
@@ -24,6 +25,29 @@ afterEach(() => {
 });
 
 describe("documented API BFF integrations", () => {
+    it("clears both storefront session cookies after the backend revokes password-change sessions", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        process.env.NOVA_APP_ORIGIN = origin;
+        const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            expect(String(input)).toBe("https://api.test/users/me/password");
+            expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${token}`);
+            expect(init?.method).toBe("PATCH");
+            expect(JSON.parse(String(init?.body))).toEqual({ currentPassword: "old-password", newPassword: "new-password", confirmNewPassword: "new-password" });
+            return new Response(null, { status: 204 });
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const response = await passwordRoute(new Request("https://store.test/api/users/me/password", {
+            method: "PATCH",
+            headers: { Cookie: cookie, Origin: origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+            body: JSON.stringify({ currentPassword: "old-password", newPassword: "new-password", confirmNewPassword: "new-password" }),
+        }), {});
+        expect(response.status).toBe(204);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect(response.headers.get("set-cookie")).toContain("nova_access_token=; Path=/; Max-Age=0");
+        expect(response.headers.get("set-cookie")).toContain("nova_refresh_token=; Path=/; Max-Age=0");
+        expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
     it("forwards authenticated customer reads without exposing the HttpOnly token", async () => {
         process.env.NOVA_API_URL = "https://api.test";
         process.env.NOVA_APP_ORIGIN = origin;

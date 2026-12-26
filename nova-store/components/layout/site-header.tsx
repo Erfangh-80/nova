@@ -11,10 +11,11 @@ type Category = ApiSchemas["Category"];
 
 export async function SiteHeader() {
     let categories: Category[] = [];
+    let categoryError = false;
     try {
         categories = await getAllPublicCategories();
     } catch {
-        // Keep store navigation usable when public catalog data is temporarily unavailable.
+        categoryError = true;
     }
 
     const visibleCategories = categories.filter((category) => category.parentId === null).slice(0, 4);
@@ -86,14 +87,14 @@ export async function SiteHeader() {
                             {category.name}
                         </Link>
                     ))}
-                    <CategoryNavigation categories={categories} />
+                    <CategoryNavigation categories={categories} hasError={categoryError} />
                     <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
                     <Link href="/products?sort=newest" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">جدیدترین‌ها</Link>
                     <Link href="/products?sort=price_asc" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">ارزان‌ترها</Link>
                 </div>
 
                 <div className="mx-auto flex min-h-12 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:hidden lg:px-8">
-                    <CategoryNavigation categories={categories} />
+                    <CategoryNavigation categories={categories} hasError={categoryError} />
                     <div className="flex items-center gap-1">
                         <Link href="/products" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">محصولات</Link>
                         <Link href="/products?sort=newest" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary active:bg-primary/10 active:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">تازه‌ها</Link>

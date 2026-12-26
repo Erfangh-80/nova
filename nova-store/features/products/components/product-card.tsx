@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { ProductImageView } from "./product-image-view";
 import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { ProductFavoriteButton } from "@/features/products/components/product-favorite-button";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -30,13 +31,16 @@ export function ProductCard({
                     : "rounded-2xl border hover:border-primary/25"
             }`}
         >
-            <Link
-                href={productHref}
-                aria-label={`مشاهده ${product.name}`}
-                className="relative block aspect-square overflow-hidden bg-muted/20"
-            >
-                <ProductImageView image={primaryImage} productName={product.name} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 25vw" />
-            </Link>
+            <div className="relative aspect-square overflow-hidden bg-muted/20">
+                <Link
+                    href={productHref}
+                    aria-label={`مشاهده ${product.name}`}
+                    className="absolute inset-0 block"
+                >
+                    <ProductImageView image={primaryImage} productName={product.name} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 25vw" />
+                </Link>
+                <ProductFavoriteButton productId={product.id} productName={product.name} />
+            </div>
 
             <div className="p-3 sm:p-4">
                 <div className="flex min-h-6 items-center justify-between gap-2">
