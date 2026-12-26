@@ -147,26 +147,30 @@ export class PrismaCartRepository implements CartRepository {
                         };
                     }
 
-                    const cart = await tx.cart.upsert({
+                    const existingCart = await tx.cart.findUnique({
                         where: { userId },
-                        create: { userId },
-                        update: {},
                         select: { id: true },
                     });
 
-                    const existingItem = await tx.cartItem.findUnique({
-                        where: {
-                            cartId_productId: {
-                                cartId: cart.id,
-                                productId,
-                            },
-                        },
-                        select: {
-                            quantity: true,
-                        },
-                    });
+                    let existingQuantity = 0;
 
-                    const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
+                    if (existingCart) {
+                        const existingItem = await tx.cartItem.findUnique({
+                            where: {
+                                cartId_productId: {
+                                    cartId: existingCart.id,
+                                    productId,
+                                },
+                            },
+                            select: { quantity: true },
+                        });
+
+                        if (existingItem) {
+                            existingQuantity = existingItem.quantity;
+                        }
+                    }
+
+                    const nextQuantity = existingQuantity + quantity;
 
                     if (nextQuantity > product.stock) {
                         return {
@@ -174,6 +178,13 @@ export class PrismaCartRepository implements CartRepository {
                             reason: "INSUFFICIENT_STOCK",
                         };
                     }
+
+                    const cart = existingCart ?? await tx.cart.upsert({
+                        where: { userId },
+                        create: { userId },
+                        update: {},
+                        select: { id: true },
+                    });
 
                     await tx.cartItem.upsert({
                         where: {

@@ -1,3 +1,63 @@
+adminProducts:
+  get:
+    operationId: listAdminProducts
+    tags:
+      - Admin
+      - Products
+    summary: List products for administration
+    description: >-
+      Admin-only paginated listing. Unlike GET /products, this endpoint does not
+      force publication or active-state filters. Omit status and isActive to
+      include all publication states and active/inactive products. Search matches
+      product name or description; category, sort, page, and limit are optional.
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: "../schemas/common.yaml#/parameters/PageParam"
+      - $ref: "../schemas/common.yaml#/parameters/LimitParam"
+      - $ref: "../schemas/common.yaml#/parameters/SearchParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductSortParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductStatusFilterParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductActiveFilterParam"
+    responses:
+      '200':
+        description: Paginated products matching the optional management filters.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductListResponse"
+            examples:
+              allProducts:
+                summary: Products with mixed status and active state
+                value:
+                  data:
+                    - id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                      name: Mechanical Keyboard
+                      slug: mechanical-keyboard
+                      description: A mechanical keyboard
+                      price: "1250000"
+                      stock: 10
+                      status: DRAFT
+                      isActive: false
+                      categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                      images: []
+                      createdAt: "2026-12-16T09:10:00.000Z"
+                      updatedAt: "2026-12-16T09:10:00.000Z"
+                  meta:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+      '400':
+        $ref: "../schemas/common.yaml#/responses/FieldValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
 adminDashboard:
   get:
     operationId: getAdminDashboard

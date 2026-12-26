@@ -3,7 +3,7 @@ import { ArrowLeft, BadgeCheck, Barcode, PackageCheck } from "lucide-react";
 
 import { ProductSlider } from "@/features/products/components/product-slider";
 import { ProductActions } from "@/features/products/components/product-actions";
-import { ProductImageFallback } from "./product-image-fallback";
+import { ProductImageGallery } from "./product-image-gallery";
 import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -39,7 +39,7 @@ export function ProductDetail({
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
                     <section aria-label="تصویر محصول" className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/5 via-background to-muted p-3 sm:p-5">
-                        <ProductImageFallback className="aspect-square w-full rounded-2xl border border-white/70 sm:rounded-[1.35rem]" />
+                        <ProductImageGallery product={product} />
                     </section>
 
                     <div className="min-w-0">

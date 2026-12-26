@@ -87,10 +87,14 @@ export function createPrismaProductRepository(prisma: PrismaClient): ProductRepo
         async delete(id: string): Promise<DeleteProductResult> {
             try {
                 return await prisma.$transaction(async (tx) => {
-                    const product = await tx.product.findUnique({ where: { id }, select: { images: { select: { storageKey: true } } } });
+                    const product = await tx.product.findUnique({ where: { id }, select: { images: { select: { id: true, storageKey: true } } } });
                     if (!product) return { success: false, reason: "PRODUCT_NOT_FOUND" } as const;
                     await tx.product.delete({ where: { id } });
-                    return { success: true, storageKeys: product.images.map((image) => image.storageKey) } as const;
+                    return {
+                        success: true,
+                        storageKeys: product.images.map((image) => image.storageKey),
+                        imageIds: product.images.map((image) => image.id),
+                    } as const;
                 });
             } catch (error) {
                 if (isPrismaError(error, "P2025")) return { success: false, reason: "PRODUCT_NOT_FOUND" };

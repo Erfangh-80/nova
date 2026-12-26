@@ -92,7 +92,7 @@ export function createProductImageController(
                     "Content-Length": String(bytes.length),
                     "Content-Disposition": "inline",
                     "X-Content-Type-Options": "nosniff",
-                    "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
+                    "Cache-Control": "public, max-age=0, must-revalidate",
                 });
                 return res.status(200).send(bytes);
             } catch (error) { return next(error); }

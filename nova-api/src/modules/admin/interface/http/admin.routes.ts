@@ -26,6 +26,10 @@ import {
     createPrismaOrderRepository,
 } from "../../../order/infrastructure/persistence/prisma-order.repository.js";
 
+import { createPrismaProductRepository } from "../../../products/infrastructure/persistence/prisma-product.repository.js";
+import { listProducts } from "../../../products/application/use-cases/list-products.js";
+import { createAdminProductController } from "../../../products/interface/http/admin-product.controller.js";
+
 import {
     createAdminOrderController,
 } from "../../../order/interface/http/admin-order.controller.js";
@@ -45,6 +49,16 @@ const orderRepository = createPrismaOrderRepository(prisma);
 
 const orderController = createAdminOrderController(
     orderRepository,
+);
+
+const productRepository = createPrismaProductRepository(prisma);
+const productController = createAdminProductController(listProducts(productRepository));
+
+router.get(
+    "/products",
+    authMiddleware,
+    adminMiddleware,
+    productController.list,
 );
 
 router.get(

@@ -302,6 +302,39 @@ describe("Cart API Integration", () => {
             expect(response.body.data.totalPrice).toBe("5000.00");
         });
 
+        it("serializes concurrent additions against the available stock", async () => {
+            const responses = await Promise.all([
+                request(app)
+                    .post("/cart/items")
+                    .set(auth(userOneToken))
+                    .send({ productId, quantity: 6 }),
+                request(app)
+                    .post("/cart/items")
+                    .set(auth(userOneToken))
+                    .send({ productId, quantity: 6 }),
+            ]);
+
+            expect(responses.map((response) => response.status).sort()).toEqual([
+                201,
+                409,
+            ]);
+
+            const rejected = responses.find((response) => response.status === 409);
+            expect(rejected).toBeDefined();
+            if (!rejected) {
+                throw new Error("Expected one concurrent cart addition to be rejected");
+            }
+            expect(rejected.body.error.code).toBe("INSUFFICIENT_STOCK");
+
+            const cart = await request(app)
+                .get("/cart")
+                .set(auth(userOneToken));
+            expect(cart.status).toBe(200);
+            expect(cart.body.data.totalQuantity).toBe(6);
+            expect(cart.body.data.items).toHaveLength(1);
+            expect(cart.body.data.items[0].quantity).toBe(6);
+        });
+
         it("should reject adding a product with insufficient stock", async () => {
             const response = await request(app)
                 .post("/cart/items")
@@ -314,6 +347,13 @@ describe("Cart API Integration", () => {
             expect(response.status).toBe(409);
 
             expect(response.body.error.code).toBe("INSUFFICIENT_STOCK");
+
+            const cart = await request(app)
+                .get("/cart")
+                .set(auth(userOneToken));
+            expect(cart.status).toBe(200);
+            expect(cart.body.data.id).toBeNull();
+            expect(cart.body.data.items).toHaveLength(0);
         });
 
         it("should reject adding an inactive product", async () => {
