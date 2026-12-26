@@ -13,7 +13,16 @@ function isWriteConflict(error: unknown, seen = new Set<object>()): boolean {
 
     seen.add(error);
 
-    if (error.code === "P2034") {
+    if (
+        error.code === "P2034" ||
+        error.code === "40001" ||
+        error.code === "40P01" ||
+        error.originalCode === "40001" ||
+        error.originalCode === "40P01" ||
+        error.sqlState === "40001" ||
+        error.sqlState === "40P01" ||
+        error.kind === "TransactionWriteConflict"
+    ) {
         return true;
     }
 

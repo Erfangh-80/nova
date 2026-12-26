@@ -28,7 +28,35 @@ describe("withSerializableRetry", () => {
         expect(operation).toHaveBeenCalledTimes(3);
     });
 
-    it("does not retry errors other than Prisma P2034", async () => {
+    it("retries PostgreSQL transaction write conflicts from the Prisma driver adapter", async () => {
+        vi.useFakeTimers();
+
+        const conflict = Object.assign(
+            new Error("TransactionWriteConflict"),
+            {
+                name: "DriverAdapterError",
+                cause: {
+                    kind: "TransactionWriteConflict",
+                    originalCode: "40001",
+                    originalMessage:
+                        "could not serialize access due to read/write dependencies",
+                },
+            },
+        );
+        const operation = vi
+            .fn<() => Promise<string>>()
+            .mockRejectedValueOnce(conflict)
+            .mockResolvedValue("committed");
+
+        const result = withSerializableRetry(operation);
+
+        await vi.runAllTimersAsync();
+
+        await expect(result).resolves.toBe("committed");
+        expect(operation).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not retry errors other than transaction conflicts", async () => {
         const error = Object.assign(new Error("unique constraint"), {
             code: "P2002",
         });
