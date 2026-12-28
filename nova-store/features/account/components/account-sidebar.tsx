@@ -43,7 +43,7 @@ export function AccountSidebar({ collapsed, mobileOpen, onToggle, onClose }: { c
                 <button onClick={onToggle} aria-label="تغییر اندازه منو" className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-100 lg:block dark:hover:bg-white/5">{collapsed ? <PanelRightOpen size={18} /> : <PanelRightClose size={18} />}</button>
             </div>
             <div className={`mx-4 mt-5 flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/[0.035] ${collapsed ? "lg:justify-center lg:px-2" : ""}`}>
-                <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600 dark:bg-slate-700 dark:text-white">{initial}<span className="absolute bottom-0 left-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 dark:border-[#171923]" /></div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600 dark:bg-slate-700 dark:text-white">{initial}</div>
                 <div className={`min-w-0 flex-1 ${collapsed ? "lg:hidden" : ""}`}><p dir="ltr" className="truncate text-right text-sm font-bold">{user?.email ?? "حساب کاربری"}</p><p className="mt-1 text-xs text-slate-400">{user ? "کاربر NOVA" : "در حال بارگذاری..."}</p></div>
                 <Link href="/account/profile" onClick={onClose} aria-label="ویرایش پروفایل" className={`rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-500 dark:border-white/10 ${collapsed ? "lg:hidden" : ""}`}><UserRound size={16} /></Link>
             </div>

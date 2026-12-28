@@ -89,11 +89,11 @@ function CategoryBranch({
     );
 }
 
-export function CategoryNavigation({ categories }: { categories: Category[] }) {
+export function CategoryNavigation({ categories, hasError = false }: { categories: Category[]; hasError?: boolean }) {
     const { roots, childrenByParent, orphaned } = arrangeCategories(categories);
 
     if (categories.length === 0) {
-        return <Link href="/products" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-primary">همهٔ محصولات</Link>;
+        return <div className="flex items-center gap-2"><Link href="/products" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-primary">همهٔ محصولات</Link>{hasError ? <span role="status" className="text-xs text-rose-600">دسته‌بندی‌ها دریافت نشدند.</span> : null}</div>;
     }
 
     return (

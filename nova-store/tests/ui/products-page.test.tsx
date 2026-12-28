@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -57,14 +58,14 @@ function setupApi() {
 describe("product listing server page", () => {
     it("validates URL filters and requests the exact cached API query", async () => {
         setupApi();
-        const markup = renderToStaticMarkup(await ProductsPage({
+        const markup = renderToStaticMarkup(<QueryProvider>{await ProductsPage({
             searchParams: Promise.resolve({
                 search: "  kettle  ",
                 categoryId: category.id,
                 sort: "price_asc",
                 page: "3",
             }),
-        }));
+        })}</QueryProvider>);
 
         expect(mocks.getProductListing).toHaveBeenCalledWith({
             page: 3,
@@ -81,14 +82,14 @@ describe("product listing server page", () => {
 
     it("ignores unsupported sort and malformed filters instead of forwarding them", async () => {
         setupApi();
-        const markup = renderToStaticMarkup(await ProductsPage({
+        const markup = renderToStaticMarkup(<QueryProvider>{await ProductsPage({
             searchParams: Promise.resolve({
                 search: "x".repeat(101),
                 categoryId: "not-a-category-id",
                 sort: "popular",
                 page: "-8",
             }),
-        }));
+        })}</QueryProvider>);
 
         expect(mocks.getProductListing).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest" });
         expect(markup).not.toContain("aria-label=\"فیلترهای فعال\"");

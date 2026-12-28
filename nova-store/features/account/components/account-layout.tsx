@@ -1,6 +1,8 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/features/auth/hooks/use-auth";
 import { Menu } from "lucide-react";
 
 import { AccountSidebar } from "./account-sidebar";
@@ -9,6 +11,20 @@ import { AccountTopbar } from "./account-topbar";
 export function AccountLayout({ children }: { children: ReactNode }) {
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const session = useSession();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (session.isSuccess && !session.data) router.replace("/login");
+    }, [router, session.data, session.isSuccess]);
+
+    if (session.isError) {
+        return <main dir="rtl" className="grid min-h-screen place-items-center p-6 text-center"><div><h1 className="text-xl font-bold">بررسی نشست انجام نشد</h1><p className="mt-2 text-sm text-slate-500">سرویس موقتاً پاسخ‌گو نیست. دوباره تلاش کنید.</p><button onClick={() => void session.refetch()} className="mt-4 rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white">تلاش دوباره</button></div></main>;
+    }
+
+    if (session.isPending || !session.data) {
+        return <main dir="rtl" className="grid min-h-screen place-items-center p-6 text-sm text-slate-500" role="status">در حال بررسی نشست کاربری...</main>;
+    }
 
     return (
         <div dir="rtl" className="min-h-screen bg-[#f6f7f9] text-slate-900 dark:bg-[#0f1117] dark:text-slate-100">

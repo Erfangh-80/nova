@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/errors";
@@ -71,7 +72,7 @@ describe("product details server page", () => {
     it("loads product, category, and same-category products through public catalog cache reads", async () => {
         setupApi();
         const markup = renderToStaticMarkup(
-            await ProductPage({ params: Promise.resolve({ slug: product.id }) }),
+            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.id }) })}</QueryProvider>,
         );
 
         expect(mocks.getPublicProduct).toHaveBeenCalledWith(product.id);
@@ -92,7 +93,7 @@ describe("product details server page", () => {
     it("hides related products when filtering out the current product leaves no results", async () => {
         setupApi({ related: [product] });
         const markup = renderToStaticMarkup(
-            await ProductPage({ params: Promise.resolve({ slug: product.id }) }),
+            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.id }) })}</QueryProvider>,
         );
         expect(markup).not.toContain("محصولات مرتبط");
     });
