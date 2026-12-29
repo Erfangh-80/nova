@@ -6,6 +6,9 @@ import type {
     OrderRepository,
     CreateOrderResult,
     CancelOrderResult,
+    AdminOrder,
+    AdminOrderListQuery,
+    AdminOrderListResult,
 } from "../../application/ports/order.repository.js";
 
 import type {
@@ -26,7 +29,21 @@ const orderInclude = {
     },
 } satisfies Prisma.OrderInclude;
 
+const adminOrderInclude = {
+    ...orderInclude,
+    user: {
+        select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+        },
+    },
+} satisfies Prisma.OrderInclude;
+
 type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+type AdminOrderRecord = Prisma.OrderGetPayload<{ include: typeof adminOrderInclude }>;
 
 const insufficientStockRollback = Symbol("INSUFFICIENT_STOCK");
 
@@ -76,6 +93,19 @@ function toOrder(record: OrderRecord): Order {
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
         cancelledAt: record.cancelledAt,
+    };
+}
+
+function toAdminOrder(record: AdminOrderRecord): AdminOrder {
+    return {
+        order: toOrder(record),
+        customer: {
+            id: record.user.id,
+            email: record.user.email,
+            firstName: record.user.firstName,
+            lastName: record.user.lastName,
+            phone: record.user.phone,
+        },
     };
 }
 
@@ -335,6 +365,60 @@ export function createPrismaOrderRepository(
             }
 
             return toOrder(order);
+        },
+
+        async listForAdmin(query: AdminOrderListQuery): Promise<AdminOrderListResult> {
+            const search = query.search?.trim();
+            const where: Prisma.OrderWhereInput = {
+                ...(query.status ? { status: query.status } : {}),
+                ...(search
+                    ? {
+                        OR: [
+                            { orderNumber: { contains: search, mode: "insensitive" } },
+                            { receiverName: { contains: search, mode: "insensitive" } },
+                            { receiverPhone: { contains: search, mode: "insensitive" } },
+                            {
+                                user: {
+                                    is: {
+                                        OR: [
+                                            { email: { contains: search, mode: "insensitive" } },
+                                            { firstName: { contains: search, mode: "insensitive" } },
+                                            { lastName: { contains: search, mode: "insensitive" } },
+                                            { phone: { contains: search, mode: "insensitive" } },
+                                        ],
+                                    },
+                                },
+                            },
+                        ],
+                    }
+                    : {}),
+            };
+            const [total, records] = await Promise.all([
+                db.order.count({ where }),
+                db.order.findMany({
+                    where,
+                    include: adminOrderInclude,
+                    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+                    skip: (query.page - 1) * query.limit,
+                    take: query.limit,
+                }),
+            ]);
+
+            return {
+                items: records.map(toAdminOrder),
+                page: query.page,
+                limit: query.limit,
+                total,
+                totalPages: Math.ceil(total / query.limit),
+            };
+        },
+
+        async findByIdForAdmin(orderId: string): Promise<AdminOrder | null> {
+            const record = await db.order.findUnique({
+                where: { id: orderId },
+                include: adminOrderInclude,
+            });
+            return record ? toAdminOrder(record) : null;
         },
 
         async updateStatus(

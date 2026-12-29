@@ -68,6 +68,20 @@ router.get(
     controller.getStats,
 );
 
+router.get(
+    "/orders",
+    authMiddleware,
+    adminMiddleware,
+    orderController.list,
+);
+
+router.get(
+    "/orders/:orderId",
+    authMiddleware,
+    adminMiddleware,
+    orderController.get,
+);
+
 router.patch(
     "/orders/:orderId/status",
     authMiddleware,

@@ -7,6 +7,7 @@ import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query/keys";
 import { AddressLocationPicker } from "./address-location-picker";
+import { AddressFormDialog } from "./address-form-dialog";
 
 const addressQueryKey = queryKeys.account.addresses();
 type Address = ApiSchemas["Address"];
@@ -168,7 +169,13 @@ function FormField({
     );
 }
 
-export function AddressesView() {
+export function AddressesView({
+    formOnly = false,
+    onCreated,
+}: {
+    formOnly?: boolean;
+    onCreated?: (address: Address) => void;
+} = {}) {
     const queryClient = useQueryClient();
     const addresses = useQuery({
         queryKey: addressQueryKey,
@@ -177,6 +184,8 @@ export function AddressesView() {
     const [form, setForm] = useState<AddressForm>(emptyForm);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+    const [newAddressOpen, setNewAddressOpen] = useState(false);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const refreshAddresses = () => queryClient.invalidateQueries({ queryKey: addressQueryKey });
     const saveAddress = useMutation({
@@ -192,11 +201,16 @@ export function AddressesView() {
                 { body: payload },
             );
         },
-        onSuccess: async () => {
+        onSuccess: async (response, variables) => {
             setForm(emptyForm);
             setEditingId(null);
             setFieldErrors({});
             await refreshAddresses();
+            setSuccessMessage(variables.addressId ? "نشانی با موفقیت به‌روزرسانی شد." : "نشانی با موفقیت ذخیره شد.");
+            if (!variables.addressId) {
+                setNewAddressOpen(false);
+                onCreated?.(response.data.data);
+            }
         },
     });
     const removeAddress = useMutation({
@@ -214,13 +228,17 @@ export function AddressesView() {
     }, []);
 
     function startNewAddress() {
+        setSuccessMessage(null);
         setEditingId(null);
         setForm(emptyForm);
         setFieldErrors({});
         saveAddress.reset();
+        setNewAddressOpen(true);
     }
 
     function editAddress(address: Address) {
+        setSuccessMessage(null);
+        setNewAddressOpen(false);
         setEditingId(address.id);
         setForm({
             title: address.title ?? "",
@@ -254,19 +272,7 @@ export function AddressesView() {
         saveAddress.mutate({ addressId: editingId, payload: toRequest(form, Boolean(editingId)) });
     }
 
-    return (
-        <div className="space-y-5">
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
-                <div>
-                    <h2 className="text-lg font-extrabold">آدرس‌های من</h2>
-                    <p className="mt-1 text-sm text-slate-500">آدرس‌های ذخیره‌شده در حساب شما</p>
-                </div>
-                <button type="button" onClick={startNewAddress} className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2">
-                    <Plus aria-hidden="true" size={17} />
-                    آدرس جدید
-                </button>
-            </section>
-
+    const formMarkup = (
             <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-6">
                 <div>
                     <h3 className="font-bold">{editingId ? "ویرایش آدرس" : "ثبت آدرس"}</h3>
@@ -316,6 +322,25 @@ export function AddressesView() {
                     {editingId && <button type="button" onClick={cancelEdit} disabled={saveAddress.isPending} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">انصراف</button>}
                 </div>
             </form>
+    );
+
+    if (formOnly) return formMarkup;
+
+    return (
+        <div className="space-y-5">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
+                <div>
+                    <h2 className="text-lg font-extrabold">آدرس‌های من</h2>
+                    <p className="mt-1 text-sm text-slate-500">آدرس‌های ذخیره‌شده در حساب شما</p>
+                </div>
+                <button type="button" onClick={startNewAddress} className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2">
+                    <Plus aria-hidden="true" size={17} />
+                    آدرس جدید
+                </button>
+            </section>
+
+            {successMessage && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300">{successMessage}</p>}
+            {editingId ? formMarkup : <AddressFormDialog open={newAddressOpen} onClose={() => setNewAddressOpen(false)}>{formMarkup}</AddressFormDialog>}
 
             {addresses.isPending ? (
                 <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#171923]">در حال دریافت آدرس‌ها...</p>

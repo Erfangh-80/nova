@@ -34,6 +34,7 @@ export function AddressLocationPicker({
     useEffect(() => {
         let cancelled = false;
         let map: LeafletMap | null = null;
+        let resizeObserver: ResizeObserver | null = null;
 
         async function mountMap() {
             if (!containerRef.current) return;
@@ -62,6 +63,10 @@ export function AddressLocationPicker({
                     attribution: TILE_ATTRIBUTION,
                     maxZoom: 19,
                 }).addTo(map);
+                if (typeof ResizeObserver !== "undefined") {
+                    resizeObserver = new ResizeObserver(() => map?.invalidateSize());
+                    resizeObserver.observe(containerRef.current);
+                }
                 tiles.on("tileerror", () => setTileError(true));
                 tiles.on("tileload", () => setTileError(false));
 
@@ -118,6 +123,7 @@ export function AddressLocationPicker({
 
         return () => {
             cancelled = true;
+            resizeObserver?.disconnect();
             map?.remove();
             if (mapRef.current === map) mapRef.current = null;
             markerRef.current = null;

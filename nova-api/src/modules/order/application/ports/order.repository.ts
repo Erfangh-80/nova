@@ -1,9 +1,33 @@
 import type {
     Order,
+    OrderStatus,
 } from "../../domain/entities/order.entity.js";
-import type {
-    OrderStatus
-} from "../../domain/entities/order.entity.js";
+
+export type AdminOrder = {
+    order: Order;
+    customer: {
+        id: string;
+        email: string;
+        firstName: string | null;
+        lastName: string | null;
+        phone: string | null;
+    };
+};
+
+export type AdminOrderListQuery = {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: OrderStatus;
+};
+
+export type AdminOrderListResult = {
+    items: AdminOrder[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+};
 
 export type CreateOrderResult =
     | {
@@ -44,6 +68,10 @@ export interface OrderRepository {
         userId: string,
         orderId: string,
     ): Promise<Order | null>;
+
+    listForAdmin(query: AdminOrderListQuery): Promise<AdminOrderListResult>;
+
+    findByIdForAdmin(orderId: string): Promise<AdminOrder | null>;
 
     cancel(
         userId: string,

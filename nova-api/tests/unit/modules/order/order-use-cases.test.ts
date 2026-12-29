@@ -60,6 +60,8 @@ function createRepository(): OrderRepository {
         }),
         listByUserId: vi.fn().mockResolvedValue([order]),
         findById: vi.fn().mockResolvedValue(order),
+        listForAdmin: vi.fn().mockResolvedValue({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 }),
+        findByIdForAdmin: vi.fn().mockResolvedValue(null),
         updateStatus: vi.fn().mockResolvedValue({
             success: true,
             order: {

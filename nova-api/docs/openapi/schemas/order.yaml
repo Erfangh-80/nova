@@ -195,3 +195,67 @@ OrderListResponse:
       type: array
       items:
         $ref: "#/Order"
+
+AdminOrderCustomer:
+  type: object
+  required:
+    - id
+    - email
+    - firstName
+    - lastName
+    - phone
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    firstName:
+      type:
+        - string
+        - "null"
+    lastName:
+      type:
+        - string
+        - "null"
+    phone:
+      type:
+        - string
+        - "null"
+
+AdminOrder:
+  type: object
+  required:
+    - order
+    - customer
+  additionalProperties: false
+  properties:
+    order:
+      $ref: "#/Order"
+    customer:
+      $ref: "#/AdminOrderCustomer"
+
+AdminOrderResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/AdminOrder"
+
+AdminOrderListResponse:
+  type: object
+  required:
+    - data
+    - meta
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/AdminOrder"
+    meta:
+      $ref: "./common.yaml#/PaginationMeta"

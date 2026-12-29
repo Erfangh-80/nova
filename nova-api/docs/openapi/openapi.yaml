@@ -114,6 +114,10 @@ paths:
     $ref: "./paths/admin.yaml#/adminProducts"
   /admin/dashboard:
     $ref: "./paths/admin.yaml#/adminDashboard"
+  /admin/orders:
+    $ref: "./paths/admin.yaml#/adminOrders"
+  /admin/orders/{orderId}:
+    $ref: "./paths/admin.yaml#/adminOrder"
   /admin/orders/{orderId}/status:
     $ref: "./paths/admin.yaml#/adminOrderStatus"
 
@@ -278,6 +282,12 @@ components:
       $ref: "./schemas/order.yaml#/OrderResponse"
     OrderListResponse:
       $ref: "./schemas/order.yaml#/OrderListResponse"
+    AdminOrder:
+      $ref: "./schemas/order.yaml#/AdminOrder"
+    AdminOrderResponse:
+      $ref: "./schemas/order.yaml#/AdminOrderResponse"
+    AdminOrderListResponse:
+      $ref: "./schemas/order.yaml#/AdminOrderListResponse"
     DashboardStats:
       $ref: "./schemas/admin.yaml#/DashboardStats"
     DashboardResponse:

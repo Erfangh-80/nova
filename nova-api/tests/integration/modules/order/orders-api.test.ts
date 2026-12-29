@@ -742,6 +742,103 @@ describe("Orders API Integration", () => {
         });
     });
 
+    describe("GET /admin/orders", () => {
+        it("allows admins to search and filter real orders with pagination and customer information", async () => {
+            await createCartItem();
+            const created = await createOrder();
+            expect(created.status).toBe(201);
+
+            const orderNumber = created.body.data.orderNumber as string;
+            const search = await request(app)
+                .get(`/admin/orders?search=${encodeURIComponent(orderNumber)}`)
+                .set(auth(userOneToken));
+
+            expect(search.status).toBe(200);
+            expect(search.body.data).toHaveLength(1);
+            expect(search.body.data[0]).toMatchObject({
+                order: { orderNumber },
+                customer: {
+                    id: userOneId,
+                    email: userOne.email,
+                },
+            });
+            expect(search.body.meta).toMatchObject({ page: 1, limit: 20, total: 1, totalPages: 1 });
+
+            const filtered = await request(app)
+                .get("/admin/orders?status=PENDING&page=1&limit=1")
+                .set(auth(userOneToken));
+            expect(filtered.status).toBe(200);
+            expect(filtered.body.data).toHaveLength(1);
+            expect(filtered.body.data[0].order.status).toBe("PENDING");
+            expect(filtered.body.meta.total).toBe(1);
+        });
+
+        it("returns paginated results for multiple orders", async () => {
+            await createCartItem(1);
+            await createOrder().expect(201);
+            await createCartItemFor(userTwoId, 1);
+            await createOrderFor(userTwoToken, userTwoAddressId).expect(201);
+
+            const firstPage = await request(app)
+                .get("/admin/orders?page=1&limit=1")
+                .set(auth(userOneToken));
+            const secondPage = await request(app)
+                .get("/admin/orders?page=2&limit=1")
+                .set(auth(userOneToken));
+
+            expect(firstPage.status).toBe(200);
+            expect(firstPage.body.data).toHaveLength(1);
+            expect(firstPage.body.meta).toMatchObject({ page: 1, limit: 1, total: 2, totalPages: 2 });
+            expect(secondPage.status).toBe(200);
+            expect(secondPage.body.data).toHaveLength(1);
+            expect(secondPage.body.data[0].order.id).not.toBe(firstPage.body.data[0].order.id);
+        });
+
+        it("validates query parameters and denies non-admin access", async () => {
+            const invalid = await request(app)
+                .get("/admin/orders?page=0")
+                .set(auth(userOneToken));
+            expect(invalid.status).toBe(400);
+
+            const forbidden = await request(app)
+                .get("/admin/orders")
+                .set(auth(userTwoToken));
+            expect(forbidden.status).toBe(403);
+
+            const unauthenticated = await request(app).get("/admin/orders");
+            expect(unauthenticated.status).toBe(401);
+        });
+    });
+
+    describe("GET /admin/orders/:orderId", () => {
+        it("returns an order and customer summary to admins", async () => {
+            await createCartItem();
+            const created = await createOrder();
+
+            const response = await request(app)
+                .get(`/admin/orders/${created.body.data.id}`)
+                .set(auth(userOneToken));
+
+            expect(response.status).toBe(200);
+            expect(response.body.data).toMatchObject({
+                order: { id: created.body.data.id },
+                customer: { id: userOneId, email: userOne.email },
+            });
+        });
+
+        it("returns not found for unknown orders and denies non-admin access", async () => {
+            const missing = await request(app)
+                .get(`/admin/orders/${randomUUID()}`)
+                .set(auth(userOneToken));
+            expect(missing.status).toBe(404);
+
+            const forbidden = await request(app)
+                .get(`/admin/orders/${randomUUID()}`)
+                .set(auth(userTwoToken));
+            expect(forbidden.status).toBe(403);
+        });
+    });
+
     describe("PATCH /admin/orders/:orderId/status", () => {
         it("allows an admin to advance an order status", async () => {
             await createCartItem();
