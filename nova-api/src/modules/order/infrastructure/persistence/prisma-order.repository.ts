@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { PrismaClient } from "../../../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../../../generated/prisma/client.js";
 
 import type {
     OrderRepository,
@@ -19,46 +19,14 @@ import { publicProductImageUrl } from "../../../product-image/domain/entities/pr
 
 type DatabaseClient = PrismaClient;
 
-type OrderRecord = {
-    id: string;
-    orderNumber: string;
-    userId: string;
-    status: Order["status"];
-    subtotal: { toString(): string };
-    shippingCost: { toString(): string };
-    total: { toString(): string };
-
-    receiverName: string;
-    receiverPhone: string;
-    province: string;
-    city: string;
-    address: string;
-    postalCode: string;
-    unit: string | null;
-    plaque: string | null;
-
-    createdAt: Date;
-    updatedAt: Date;
-    cancelledAt: Date | null;
-
-    items: Array<{
-        id: string;
-        productId: string | null;
-        productName: string;
-        productSlug: string;
-        unitPrice: { toString(): string };
-        quantity: number;
-        lineTotal: { toString(): string };
-        product: null | { images: Array<{ id: string; productId: string; width: number; height: number; altText: string | null; sortOrder: number; isPrimary: boolean; createdAt: Date }> };
-    }>;
-};
-
 const orderInclude = {
     items: {
-        orderBy: { createdAt: "asc" as const },
-        include: { product: { include: { images: { orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }, { id: "asc" as const }] } } } },
+        orderBy: { createdAt: "asc" },
+        include: { product: { include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } } },
     },
-} as const;
+} satisfies Prisma.OrderInclude;
+
+type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
 const insufficientStockRollback = Symbol("INSUFFICIENT_STOCK");
 
@@ -316,7 +284,7 @@ export function createPrismaOrderRepository(
 
                             return {
                                 success: true,
-                                order: toOrder(order as unknown as OrderRecord),
+                                order: toOrder(order),
                             };
                         },
                         {
@@ -346,7 +314,7 @@ export function createPrismaOrderRepository(
             });
 
             return orders.map((order) =>
-                toOrder(order as unknown as OrderRecord),
+                toOrder(order),
             );
         },
 
@@ -366,7 +334,7 @@ export function createPrismaOrderRepository(
                 return null;
             }
 
-            return toOrder(order as unknown as OrderRecord);
+            return toOrder(order);
         },
 
         async updateStatus(
@@ -434,7 +402,7 @@ export function createPrismaOrderRepository(
 
                 return {
                     success: true,
-                    order: toOrder(updatedOrder as unknown as OrderRecord),
+                    order: toOrder(updatedOrder),
                 } as const;
             });
         },
@@ -521,7 +489,7 @@ export function createPrismaOrderRepository(
                         return {
                             success: true,
                             order: toOrder(
-                                cancelledOrder as unknown as OrderRecord,
+                                cancelledOrder,
                             ),
                         };
                     },

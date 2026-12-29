@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../../../generated/prisma/client.js";
 import type {
     CartRepository,
     CartResult,
@@ -9,23 +9,6 @@ import type {
 } from "../../domain/entities/cart.entity.js";
 import { withSerializableRetry } from "../../../../shared/infrastructure/persistence/with-serializable-retry.js";
 import { publicProductImageUrl } from "../../../product-image/domain/entities/product-image.entity.js";
-
-type CartRecord = {
-    id: string;
-    items: Array<{
-        id: string;
-        productId: string;
-        quantity: number;
-        product: {
-            id: string;
-            name: string;
-            slug: string;
-            price: { toString(): string };
-            stock: number;
-            images: Array<{ id: string; productId: string; width: number; height: number; altText: string | null; sortOrder: number; isPrimary: boolean; createdAt: Date }>;
-        };
-    }>;
-};
 
 type DatabaseClient = Pick<PrismaClient, "cart" | "cartItem" | "product" | "$transaction">;
 
@@ -106,7 +89,9 @@ const cartInclude = {
             },
         },
     },
-} as const;
+} satisfies Prisma.CartInclude;
+
+type CartRecord = Prisma.CartGetPayload<{ include: typeof cartInclude }>;
 
 export class PrismaCartRepository implements CartRepository {
     constructor(private readonly db: DatabaseClient) { }
@@ -117,7 +102,7 @@ export class PrismaCartRepository implements CartRepository {
             include: cartInclude,
         });
 
-        return mapCart(cart as CartRecord | null);
+        return mapCart(cart);
     }
 
     async addItem(
@@ -212,7 +197,7 @@ export class PrismaCartRepository implements CartRepository {
 
                     return {
                         success: true,
-                        cart: mapCart(updatedCart as CartRecord | null),
+                        cart: mapCart(updatedCart),
                     };
                 },
                 {
@@ -296,7 +281,7 @@ export class PrismaCartRepository implements CartRepository {
 
                     return {
                         success: true,
-                        cart: mapCart(updatedCart as CartRecord | null),
+                        cart: mapCart(updatedCart),
                     };
                 },
                 {
@@ -351,7 +336,7 @@ export class PrismaCartRepository implements CartRepository {
 
             return {
                 success: true,
-                cart: mapCart(updatedCart as CartRecord | null),
+                cart: mapCart(updatedCart),
             };
         });
     }
@@ -376,7 +361,7 @@ export class PrismaCartRepository implements CartRepository {
                 include: cartInclude,
             });
 
-            return mapCart(updatedCart as CartRecord | null);
+            return mapCart(updatedCart);
         });
     }
 }
