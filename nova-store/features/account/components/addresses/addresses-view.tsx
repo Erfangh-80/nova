@@ -1,42 +1,354 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, MapPin, Plus, Trash2 } from "lucide-react";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query/keys";
+import { AddressLocationPicker } from "./address-location-picker";
 
-const key = queryKeys.account.addresses();
+const addressQueryKey = queryKeys.account.addresses();
 type Address = ApiSchemas["Address"];
-type AddressInput = ApiSchemas["CreateAddressRequest"];
-const empty: AddressInput = { title: "", receiverName: "", receiverPhone: "", province: "", city: "", address: "", postalCode: "", unit: null, plaque: null };
+type CreateAddressRequest = ApiSchemas["CreateAddressRequest"];
+type AddressForm = Omit<CreateAddressRequest, "title" | "latitude" | "longitude" | "isDefault"> & {
+    title: string;
+    latitude: number | null;
+    longitude: number | null;
+};
+type AddressField = keyof AddressForm;
+type FieldErrors = Partial<Record<AddressField, string>>;
+
+const emptyForm: AddressForm = {
+    title: "",
+    receiverName: "",
+    receiverPhone: "",
+    province: "",
+    city: "",
+    address: "",
+    postalCode: "",
+    unit: null,
+    plaque: null,
+    latitude: null,
+    longitude: null,
+};
+
+const fieldLabels: Record<AddressField, string> = {
+    title: "عنوان نشانی (اختیاری)",
+    receiverName: "نام و نام خانوادگی گیرنده",
+    receiverPhone: "شماره تماس گیرنده",
+    province: "استان",
+    city: "شهر",
+    postalCode: "کد پستی",
+    address: "نشانی کامل",
+    unit: "واحد (اختیاری)",
+    plaque: "شماره پلاک (اختیاری)",
+    latitude: "عرض جغرافیایی",
+    longitude: "طول جغرافیایی",
+};
+
+const inputClassName = "h-11 w-full rounded-xl border border-slate-200 bg-transparent px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus-visible:border-rose-400 focus-visible:ring-2 focus-visible:ring-rose-400/20 aria-[invalid=true]:border-rose-500 aria-[invalid=true]:focus-visible:ring-rose-400/20 dark:border-white/10 dark:text-slate-100 dark:placeholder:text-slate-500";
+const optionalFields = new Set<AddressField>(["title", "unit", "plaque", "latitude", "longitude"]);
+
+function validateAddress(form: AddressForm): FieldErrors {
+    const errors: FieldErrors = {};
+    if (form.title.trim().length > 100) errors.title = "عنوان نشانی نباید بیشتر از ۱۰۰ نویسه باشد.";
+    if (form.receiverName.trim().length < 2) errors.receiverName = "نام و نام خانوادگی گیرنده را وارد کنید.";
+    if (!/^09\d{9}$/.test(form.receiverPhone)) errors.receiverPhone = "شماره تماس باید با ۰۹ شروع شود و ۱۱ رقم داشته باشد.";
+    if (!form.province.trim()) errors.province = "استان را وارد کنید.";
+    if (!form.city.trim()) errors.city = "شهر را وارد کنید.";
+    if (!/^\d{10}$/.test(form.postalCode)) errors.postalCode = "کد پستی باید ۱۰ رقم باشد.";
+    if (form.address.trim().length < 5) errors.address = "نشانی کامل را وارد کنید.";
+    if (form.latitude !== null && (form.latitude < -90 || form.latitude > 90)) errors.latitude = "عرض جغرافیایی باید بین ۹۰- و ۹۰ باشد.";
+    if (form.longitude !== null && (form.longitude < -180 || form.longitude > 180)) errors.longitude = "طول جغرافیایی باید بین ۱۸۰- و ۱۸۰ باشد.";
+    if ((form.latitude === null) !== (form.longitude === null)) {
+        errors.latitude = "هر دو مختصات باید با هم انتخاب شوند.";
+        errors.longitude = "هر دو مختصات باید با هم انتخاب شوند.";
+    }
+    return errors;
+}
+
+function toRequest(form: AddressForm, editing: boolean): CreateAddressRequest {
+    const title = form.title.trim();
+    const base = {
+        receiverName: form.receiverName.trim(),
+        receiverPhone: form.receiverPhone.trim(),
+        province: form.province.trim(),
+        city: form.city.trim(),
+        address: form.address.trim(),
+        postalCode: form.postalCode.trim(),
+        unit: form.unit?.trim() || null,
+        plaque: form.plaque?.trim() || null,
+        ...(editing || title ? { title: title || null } : {}),
+    };
+
+    if (editing || (form.latitude !== null && form.longitude !== null)) {
+        return { ...base, latitude: form.latitude, longitude: form.longitude };
+    }
+    return base;
+}
+
+function fieldId(field: AddressField) {
+    return `address-${field}`;
+}
+
+function FormField({
+    field,
+    value,
+    placeholder,
+    error,
+    onChange,
+    inputMode,
+    pattern,
+    maxLength,
+    className = "",
+    multiline = false,
+}: {
+    field: AddressField;
+    value: string;
+    placeholder: string;
+    error?: string;
+    onChange: (value: string) => void;
+    inputMode?: "text" | "numeric" | "tel";
+    pattern?: string;
+    maxLength?: number;
+    className?: string;
+    multiline?: boolean;
+}) {
+    const id = fieldId(field);
+    const errorId = `${id}-error`;
+    const describedBy = error ? errorId : undefined;
+
+    return (
+        <label htmlFor={id} className={`block min-w-0 space-y-1.5 ${className}`}>
+            <span className="sr-only">{fieldLabels[field]}</span>
+            {multiline ? (
+                <textarea
+                    id={id}
+                    dir="rtl"
+                    aria-label={fieldLabels[field]}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy}
+                    required
+                    minLength={5}
+                    maxLength={1000}
+                    placeholder={placeholder}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                    className={`${inputClassName} h-auto min-h-28 resize-y py-3 leading-6`}
+                />
+            ) : (
+                <input
+                    id={id}
+                    dir="rtl"
+                    aria-label={fieldLabels[field]}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy}
+                    required={!optionalFields.has(field)}
+                    minLength={field === "receiverName" ? 2 : undefined}
+                    maxLength={maxLength}
+                    pattern={pattern}
+                    inputMode={inputMode}
+                    autoComplete={
+                        field === "receiverName" ? "name"
+                            : field === "receiverPhone" ? "tel"
+                                : field === "province" ? "address-level1"
+                                    : field === "city" ? "address-level2"
+                                        : field === "postalCode" ? "postal-code"
+                                            : "off"
+                    }
+                    placeholder={placeholder}
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                    className={inputClassName}
+                />
+            )}
+            {error && <span id={errorId} role="alert" className="block text-xs leading-5 text-rose-600">{error}</span>}
+        </label>
+    );
+}
 
 export function AddressesView() {
-    const qc = useQueryClient(); const query = useQuery({ queryKey: key, queryFn: async () => (await getBrowserApiClient().get<ApiSchemas["AddressListResponse"]>("/users/me/addresses")).data.data });
-    const [form, setForm] = useState<AddressInput>(empty); const [editing, setEditing] = useState<string | null>(null);
-    const refresh = () => qc.invalidateQueries({ queryKey: key });
-    const save = useMutation({
-        mutationFn: async () => {
-            const normalized = Object.fromEntries(Object.entries(form).map(([field, value]) => [
-                field,
-                (field === "unit" || field === "plaque") && value === "" ? null : value,
-            ])) as AddressInput;
-            if (editing) {
-                const update = Object.fromEntries(Object.entries(form)
-                    .filter(([field, value]) => value !== null && (value !== "" || field === "unit" || field === "plaque"))
-                    .map(([field, value]) => [field, (field === "unit" || field === "plaque") && value === "" ? null : value])) as ApiSchemas["UpdateAddressRequest"];
-                return getBrowserApiClient().patch<ApiSchemas["AddressResponse"], ApiSchemas["UpdateAddressRequest"]>(`/users/me/addresses/${encodeURIComponent(editing)}`, { body: update });
-            }
-            return getBrowserApiClient().post<ApiSchemas["AddressResponse"], AddressInput>("/users/me/addresses", { body: normalized });
-        },
-        onSuccess: () => { setForm(empty); setEditing(null); void refresh(); },
+    const queryClient = useQueryClient();
+    const addresses = useQuery({
+        queryKey: addressQueryKey,
+        queryFn: async () => (await getBrowserApiClient().get<ApiSchemas["AddressListResponse"]>("/users/me/addresses")).data.data,
     });
-    const remove = useMutation({ mutationFn: (id: string) => getBrowserApiClient().delete(`/users/me/addresses/${encodeURIComponent(id)}`), onSuccess: refresh });
-    const makeDefault = useMutation({ mutationFn: (id: string) => getBrowserApiClient().patch(`/users/me/addresses/${encodeURIComponent(id)}/default`), onSuccess: refresh });
-    function edit(item: Address) { setEditing(item.id); setForm({ title: item.title, receiverName: item.receiverName, receiverPhone: item.receiverPhone, province: item.province, city: item.city, address: item.address, postalCode: item.postalCode, unit: item.unit, plaque: item.plaque }); }
-    return <div className="space-y-5"><section className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923]"><div><h2 className="text-lg font-extrabold">آدرس‌های من</h2><p className="mt-1 text-sm text-slate-500">آدرس‌های ثبت‌شده در حساب شما</p></div><button onClick={() => { setEditing(null); setForm(empty); }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white"><Plus size={16}/>آدرس جدید</button></section>
-        <form onSubmit={e => { e.preventDefault(); save.mutate(); }} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 dark:border-white/10 dark:bg-[#171923]"><h3 className="sm:col-span-2 font-bold">{editing ? "ویرایش آدرس" : "ثبت آدرس"}</h3>{(["title","receiverName","receiverPhone","province","city","postalCode","address","unit","plaque"] as const).map(field => <label key={field} className={`space-y-1 text-xs text-slate-500 ${field === "address" ? "sm:col-span-2" : ""}`}><span>{({title:"عنوان",receiverName:"نام گیرنده",receiverPhone:"تلفن (09xxxxxxxxx)",province:"استان",city:"شهر",postalCode:"کد پستی ۱۰ رقمی",address:"نشانی",unit:"واحد",plaque:"پلاک"} as const)[field]}</span>{field === "address" ? <textarea required minLength={5} maxLength={1000} value={form.address} onChange={e=>setForm({...form,address:e.target.value})} className="min-h-20 w-full rounded-xl border border-slate-200 bg-transparent p-3 text-sm dark:border-white/10"/> : <input required={!['unit','plaque'].includes(field)} minLength={field === "receiverName" ? 2 : undefined} maxLength={field === "unit" || field === "plaque" ? 30 : field === "receiverPhone" ? 11 : field === "postalCode" ? 10 : field === "receiverName" ? 150 : 100} pattern={field === "receiverPhone" ? "09[0-9]{9}" : field === "postalCode" ? "[0-9]{10}" : undefined} inputMode={field === "receiverPhone" || field === "postalCode" ? "numeric" : undefined} value={form[field] ?? ""} onChange={e=>setForm({...form,[field]:e.target.value})} className="h-10 w-full rounded-xl border border-slate-200 bg-transparent px-3 text-sm dark:border-white/10"/>}</label>)}<button disabled={save.isPending} className="h-10 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white disabled:opacity-50">{save.isPending?"در حال ذخیره...":"ذخیره"}</button>{save.isSuccess&&<p role="status" className="text-sm text-emerald-600">آدرس با موفقیت ذخیره شد.</p>}{save.isError&&<p role="alert" className="text-sm text-rose-600">ذخیره آدرس ناموفق بود؛ اطلاعات را بررسی کنید.</p>}{(remove.isError||makeDefault.isError)&&<p role="alert" className="text-sm text-rose-600">عملیات آدرس ناموفق بود؛ دوباره تلاش کنید.</p>}</form>
-        {query.isPending?<p role="status">در حال دریافت آدرس‌ها...</p>:query.isError?<div className="rounded-2xl border p-8 text-center"><p role="alert" className="text-rose-600">دریافت آدرس‌ها ناموفق بود.</p><button type="button" onClick={() => void query.refetch()} className="mt-3 text-sm underline">تلاش دوباره</button></div>:query.data.length?<section className="grid gap-3 xl:grid-cols-2">{query.data.map(a=><article key={a.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923]"><div className="flex items-center gap-3"><MapPin className="text-rose-500"/><div><h3 className="font-bold">{a.title} {a.isDefault&&<span className="mr-2 text-xs text-emerald-600"><Check size={13} className="inline"/> پیش‌فرض</span>}</h3><p className="text-xs text-slate-500">{a.receiverName} · {a.receiverPhone}</p></div></div><p className="mt-4 text-sm leading-7">{a.province}، {a.city}، {a.address}، پلاک {a.plaque||"—"}، واحد {a.unit||"—"}</p><p className="mt-2 text-xs text-slate-500">کد پستی: {a.postalCode}</p><div className="mt-4 flex gap-4 border-t pt-3 text-xs dark:border-white/10"><button onClick={()=>edit(a)}>ویرایش</button><button disabled={remove.isPending} onClick={()=>remove.mutate(a.id)} className="text-rose-600 disabled:opacity-50"><Trash2 className="ml-1 inline" size={14}/>{remove.isPending?"در حال حذف...":"حذف"}</button>{!a.isDefault&&<button disabled={makeDefault.isPending} onClick={()=>makeDefault.mutate(a.id)} className="mr-auto disabled:opacity-50">{makeDefault.isPending?"در حال ثبت...":"انتخاب پیش‌فرض"}</button>}</div></article>)}</section>:<p className="rounded-2xl border border-dashed p-10 text-center text-sm text-slate-500">هنوز آدرسی ثبت نشده است.</p>}
-    </div>;
+    const [form, setForm] = useState<AddressForm>(emptyForm);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+    const refreshAddresses = () => queryClient.invalidateQueries({ queryKey: addressQueryKey });
+    const saveAddress = useMutation({
+        mutationFn: async ({ addressId, payload }: { addressId: string | null; payload: CreateAddressRequest }) => {
+            if (addressId) {
+                return getBrowserApiClient().patch<ApiSchemas["AddressResponse"], ApiSchemas["UpdateAddressRequest"]>(
+                    `/users/me/addresses/${encodeURIComponent(addressId)}`,
+                    { body: payload },
+                );
+            }
+            return getBrowserApiClient().post<ApiSchemas["AddressResponse"], CreateAddressRequest>(
+                "/users/me/addresses",
+                { body: payload },
+            );
+        },
+        onSuccess: async () => {
+            setForm(emptyForm);
+            setEditingId(null);
+            setFieldErrors({});
+            await refreshAddresses();
+        },
+    });
+    const removeAddress = useMutation({
+        mutationFn: (addressId: string) => getBrowserApiClient().delete(`/users/me/addresses/${encodeURIComponent(addressId)}`),
+        onSuccess: refreshAddresses,
+    });
+    const makeDefault = useMutation({
+        mutationFn: (addressId: string) => getBrowserApiClient().patch(`/users/me/addresses/${encodeURIComponent(addressId)}/default`),
+        onSuccess: refreshAddresses,
+    });
+
+    const updateField = useCallback(<K extends keyof AddressForm>(field: K, value: AddressForm[K]) => {
+        setForm(current => ({ ...current, [field]: value }));
+        setFieldErrors(current => ({ ...current, [field]: undefined }));
+    }, []);
+
+    function startNewAddress() {
+        setEditingId(null);
+        setForm(emptyForm);
+        setFieldErrors({});
+        saveAddress.reset();
+    }
+
+    function editAddress(address: Address) {
+        setEditingId(address.id);
+        setForm({
+            title: address.title ?? "",
+            receiverName: address.receiverName,
+            receiverPhone: address.receiverPhone,
+            province: address.province,
+            city: address.city,
+            address: address.address,
+            postalCode: address.postalCode,
+            unit: address.unit,
+            plaque: address.plaque,
+            latitude: address.latitude,
+            longitude: address.longitude,
+        });
+        setFieldErrors({});
+        saveAddress.reset();
+    }
+
+    function cancelEdit() {
+        setEditingId(null);
+        setForm(emptyForm);
+        setFieldErrors({});
+        saveAddress.reset();
+    }
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const errors = validateAddress(form);
+        setFieldErrors(errors);
+        if (Object.keys(errors).length > 0) return;
+        saveAddress.mutate({ addressId: editingId, payload: toRequest(form, Boolean(editingId)) });
+    }
+
+    return (
+        <div className="space-y-5">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
+                <div>
+                    <h2 className="text-lg font-extrabold">آدرس‌های من</h2>
+                    <p className="mt-1 text-sm text-slate-500">آدرس‌های ذخیره‌شده در حساب شما</p>
+                </div>
+                <button type="button" onClick={startNewAddress} className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2">
+                    <Plus aria-hidden="true" size={17} />
+                    آدرس جدید
+                </button>
+            </section>
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-6">
+                <div>
+                    <h3 className="font-bold">{editingId ? "ویرایش آدرس" : "ثبت آدرس"}</h3>
+                    <p className="mt-1 text-xs text-slate-500">عنوان دلخواه است؛ نام گیرنده و اطلاعات نشانی برای ثبت لازم‌اند.</p>
+                </div>
+
+                <fieldset className="space-y-3">
+                    <legend className="text-sm font-semibold text-slate-700 dark:text-slate-200">عنوان و مشخصات گیرنده</legend>
+                    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                        <FormField field="title" value={form.title} placeholder="مثلاً خانه یا محل کار" error={fieldErrors.title} onChange={value => updateField("title", value)} maxLength={100} />
+                        <FormField field="receiverName" value={form.receiverName} placeholder="نام و نام خانوادگی گیرنده" error={fieldErrors.receiverName} onChange={value => updateField("receiverName", value)} maxLength={150} />
+                        <FormField field="receiverPhone" value={form.receiverPhone} placeholder="09xxxxxxxxx" error={fieldErrors.receiverPhone} onChange={value => updateField("receiverPhone", value)} inputMode="tel" pattern="09[0-9]{9}" maxLength={11} />
+                    </div>
+                </fieldset>
+
+                <fieldset className="space-y-3">
+                    <legend className="text-sm font-semibold text-slate-700 dark:text-slate-200">نشانی پستی</legend>
+                    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                        <FormField field="province" value={form.province} placeholder="استان" error={fieldErrors.province} onChange={value => updateField("province", value)} maxLength={100} />
+                        <FormField field="city" value={form.city} placeholder="شهر" error={fieldErrors.city} onChange={value => updateField("city", value)} maxLength={100} />
+                        <FormField field="postalCode" value={form.postalCode} placeholder="کد پستی ۱۰ رقمی" error={fieldErrors.postalCode} onChange={value => updateField("postalCode", value)} inputMode="numeric" pattern="[0-9]{10}" maxLength={10} />
+                        <FormField field="address" value={form.address} placeholder="نشانی کامل را وارد کنید" error={fieldErrors.address} onChange={value => updateField("address", value)} maxLength={1000} className="sm:col-span-2 lg:col-span-3" multiline />
+                        <FormField field="plaque" value={form.plaque ?? ""} placeholder="شماره پلاک (اختیاری)" onChange={value => updateField("plaque", value || null)} maxLength={30} />
+                        <FormField field="unit" value={form.unit ?? ""} placeholder="واحد (اختیاری)" onChange={value => updateField("unit", value || null)} maxLength={30} />
+                    </div>
+                </fieldset>
+
+                <AddressLocationPicker
+                    latitude={form.latitude}
+                    longitude={form.longitude}
+                    onChange={(latitude, longitude) => {
+                        updateField("latitude", latitude);
+                        updateField("longitude", longitude);
+                    }}
+                />
+
+                {(saveAddress.isError || removeAddress.isError || makeDefault.isError) && (
+                    <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300">
+                        عملیات آدرس انجام نشد. اطلاعات را بررسی کنید و دوباره تلاش کنید.
+                    </p>
+                )}
+                {saveAddress.isSuccess && <p role="status" className="text-sm text-emerald-600">آدرس با موفقیت ذخیره شد.</p>}
+                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.07]">
+                    <button type="submit" disabled={saveAddress.isPending} className="inline-flex h-11 items-center justify-center rounded-xl bg-rose-500 px-5 text-sm font-bold text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">
+                        {saveAddress.isPending ? "در حال ذخیره..." : editingId ? "ذخیره تغییرات" : "ذخیره آدرس"}
+                    </button>
+                    {editingId && <button type="button" onClick={cancelEdit} disabled={saveAddress.isPending} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">انصراف</button>}
+                </div>
+            </form>
+
+            {addresses.isPending ? (
+                <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#171923]">در حال دریافت آدرس‌ها...</p>
+            ) : addresses.isError ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-white/10 dark:bg-[#171923]">
+                    <p role="alert" className="text-sm text-rose-600">دریافت آدرس‌ها ناموفق بود.</p>
+                    <button type="button" onClick={() => void addresses.refetch()} className="mt-3 min-h-10 rounded-lg px-3 text-sm font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">تلاش دوباره</button>
+                </div>
+            ) : addresses.data.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">هنوز آدرسی ثبت نشده است.</p>
+            ) : (
+                <section aria-label="آدرس‌های ذخیره‌شده" className="grid gap-3 xl:grid-cols-2">
+                    {addresses.data.map(address => (
+                        <article key={address.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
+                            <div className="flex min-w-0 items-start gap-3">
+                                <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-rose-500" />
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="break-words font-bold">{address.title || "نشانی"}{address.isDefault && <span className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-600"><Check aria-hidden="true" size={13} />پیش‌فرض</span>}</h3>
+                                    <p className="mt-1 break-words text-xs leading-5 text-slate-500">{address.receiverName} · {address.receiverPhone}</p>
+                                </div>
+                            </div>
+                            <p className="mt-3 break-words text-sm leading-7">{address.province}، {address.city}، {address.address}، پلاک {address.plaque || "—"}، واحد {address.unit || "—"}</p>
+                            <p className="mt-1 text-xs text-slate-500">کد پستی: {address.postalCode}</p>
+                            {address.latitude !== null && address.longitude !== null && <p className="mt-1 text-xs text-slate-500">موقعیت نقشه ثبت شده است.</p>}
+                            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs dark:border-white/10">
+                                <button type="button" onClick={() => editAddress(address)} className="min-h-9 rounded-md font-medium text-slate-700 underline-offset-4 hover:text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:text-slate-200">ویرایش</button>
+                                <button type="button" disabled={removeAddress.isPending} onClick={() => removeAddress.mutate(address.id)} className="inline-flex min-h-9 items-center gap-1 rounded-md text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50"><Trash2 aria-hidden="true" size={14} />حذف</button>
+                                {!address.isDefault && <button type="button" disabled={makeDefault.isPending} onClick={() => makeDefault.mutate(address.id)} className="mr-auto min-h-9 rounded-md font-medium text-slate-600 hover:text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50 dark:text-slate-300">انتخاب به‌عنوان پیش‌فرض</button>}
+                            </div>
+                        </article>
+                    ))}
+                </section>
+            )}
+        </div>
+    );
 }

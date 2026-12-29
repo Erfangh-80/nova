@@ -24,4 +24,6 @@ The BFF retains backend bearer and refresh tokens in `HttpOnly` cookies, validat
 
 ## Audit scope and static content
 
+Address coordinates are persisted as nullable latitude/longitude fields in the address API and database. Both must be supplied as a valid pair or both omitted; sending both as null clears a selected point. Legacy addresses are returned with null coordinates. The storefront map uses Leaflet with OpenStreetMap tiles and does not send coordinates to a geocoder or require a map API key.
+
 The storefront's homepage, category navigation, search/list/detail, product cards, cart/order creation, account views, and admin catalog/dashboard are backed by the existing catalog or authenticated API responses. Catalog errors are rendered as errors rather than replaced with successful-looking empty results. Static NOVA branding, navigation labels, illustrations, and general shopping instructions remain presentation copy, not product/order/user records. The catalog seed command is an explicit development tool with database-safety checks; it is not called by API startup or production runtime.

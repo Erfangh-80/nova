@@ -249,13 +249,19 @@ describe("User Security and Addresses API", () => {
             postalCode: "1234567890",
             plaque: "10",
             unit: "2",
+            latitude: 34.7992,
+            longitude: 48.5146,
         };
 
         const secondAddress = {
-            ...firstAddress,
-            title: "Work",
+            receiverName: "Test User",
+            receiverPhone: "09123456789",
+            province: "Hamedan",
+            city: "Hamedan",
             address: "Office Street, Building 20",
+            postalCode: "1234567890",
             plaque: "20",
+            unit: "2",
         };
 
         it("creates the first address as default", async () => {
@@ -278,6 +284,9 @@ describe("User Security and Addresses API", () => {
 
             expect(response.status).toBe(201);
             expect(response.body.data.isDefault).toBe(false);
+            expect(response.body.data.title).toBeNull();
+            expect(response.body.data.latitude).toBeNull();
+            expect(response.body.data.longitude).toBeNull();
 
             secondAddressId = response.body.data.id;
         });
@@ -289,15 +298,23 @@ describe("User Security and Addresses API", () => {
 
             expect(response.status).toBe(200);
             expect(response.body.data).toHaveLength(2);
+            const addressWithoutMapPoint = response.body.data.find(
+                (address: { id: string }) => address.id === secondAddressId,
+            );
+            expect(addressWithoutMapPoint).toMatchObject({ latitude: null, longitude: null, title: null });
         });
 
-        it("gets an address by id", async () => {
+        it("gets an address by id with persisted coordinates", async () => {
             const response = await request(app)
                 .get(`/users/me/addresses/${addressId}`)
                 .set(auth());
 
             expect(response.status).toBe(200);
-            expect(response.body.data.id).toBe(addressId);
+            expect(response.body.data).toMatchObject({
+                id: addressId,
+                latitude: firstAddress.latitude,
+                longitude: firstAddress.longitude,
+            });
         });
 
         it("updates an address", async () => {
@@ -310,15 +327,64 @@ describe("User Security and Addresses API", () => {
 
             expect(response.status).toBe(200);
             expect(response.body.data.title).toBe("Updated Home");
+            expect(response.body.data.latitude).toBe(firstAddress.latitude);
+            expect(response.body.data.longitude).toBe(firstAddress.longitude);
         });
 
-        it("sets another address as default", async () => {
+        it("updates coordinates as a pair and returns them from storage", async () => {
+            const response = await request(app)
+                .patch(`/users/me/addresses/${secondAddressId}`)
+                .set(auth())
+                .send({ latitude: 35.6812, longitude: 51.3890 });
+
+            expect(response.status).toBe(200);
+            expect(response.body.data).toMatchObject({ latitude: 35.6812, longitude: 51.389 });
+
+            const stored = await prisma.address.findUnique({ where: { id: secondAddressId } });
+            expect(stored).toMatchObject({ latitude: 35.6812, longitude: 51.389 });
+
+            const fetched = await request(app)
+                .get(`/users/me/addresses/${secondAddressId}`)
+                .set(auth());
+            expect(fetched.status).toBe(200);
+            expect(fetched.body.data).toMatchObject({ latitude: 35.6812, longitude: 51.389 });
+        });
+
+        it("rejects half-provided and out-of-range coordinate pairs on create and update", async () => {
+            const halfCreate = await request(app)
+                .post("/users/me/addresses")
+                .set(auth())
+                .send({ ...secondAddress, latitude: 35.6 });
+            expect(halfCreate.status).toBe(400);
+
+            const outOfRangeCreate = await request(app)
+                .post("/users/me/addresses")
+                .set(auth())
+                .send({ ...secondAddress, latitude: 91, longitude: 51 });
+            expect(outOfRangeCreate.status).toBe(400);
+
+            const halfUpdate = await request(app)
+                .patch(`/users/me/addresses/${secondAddressId}`)
+                .set(auth())
+                .send({ latitude: 36 });
+            expect(halfUpdate.status).toBe(400);
+
+            const mismatchNullUpdate = await request(app)
+                .patch(`/users/me/addresses/${secondAddressId}`)
+                .set(auth())
+                .send({ latitude: null, longitude: 51 });
+            expect(mismatchNullUpdate.status).toBe(400);
+        });
+
+        it("sets another address as default without changing its coordinates", async () => {
             const response = await request(app)
                 .patch(`/users/me/addresses/${secondAddressId}/default`)
                 .set(auth());
 
             expect(response.status).toBe(200);
             expect(response.body.data.isDefault).toBe(true);
+            expect(response.body.data.latitude).toBe(35.6812);
+            expect(response.body.data.longitude).toBe(51.389);
 
             const defaults = await prisma.address.count({
                 where: {
@@ -328,6 +394,16 @@ describe("User Security and Addresses API", () => {
             });
 
             expect(defaults).toBe(1);
+        });
+
+        it("clears saved coordinates only when both values are explicitly null", async () => {
+            const response = await request(app)
+                .patch(`/users/me/addresses/${secondAddressId}`)
+                .set(auth())
+                .send({ latitude: null, longitude: null });
+
+            expect(response.status).toBe(200);
+            expect(response.body.data).toMatchObject({ latitude: null, longitude: null });
         });
 
         it("promotes another address after deleting the default", async () => {
@@ -341,7 +417,11 @@ describe("User Security and Addresses API", () => {
                 where: { id: addressId },
             });
 
-            expect(remaining?.isDefault).toBe(true);
+            expect(remaining).toMatchObject({
+                isDefault: true,
+                latitude: firstAddress.latitude,
+                longitude: firstAddress.longitude,
+            });
         });
 
         it("rejects access to a missing address", async () => {

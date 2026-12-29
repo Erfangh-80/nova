@@ -1,7 +1,7 @@
 import type { Address } from "../../domain/entities/address.entity.js";
 
 export interface CreateAddressData {
-    title: string;
+    title?: string | null;
     receiverName: string;
     receiverPhone: string;
     province: string;
@@ -10,6 +10,8 @@ export interface CreateAddressData {
     postalCode: string;
     unit?: string | null;
     plaque?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
     isDefault?: boolean;
 }
 

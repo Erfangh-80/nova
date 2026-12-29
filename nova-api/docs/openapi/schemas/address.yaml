@@ -13,6 +13,8 @@ Address:
     - postalCode
     - unit
     - plaque
+    - latitude
+    - longitude
     - isDefault
     - createdAt
     - updatedAt
@@ -25,7 +27,11 @@ Address:
       type: string
       format: uuid
     title:
-      type: string
+      type:
+        - string
+        - "null"
+      maxLength: 100
+      description: Optional customer label. Null when no title was supplied.
     receiverName:
       type: string
     receiverPhone:
@@ -46,6 +52,20 @@ Address:
       type:
         - string
         - "null"
+    latitude:
+      type:
+        - number
+        - "null"
+      minimum: -90
+      maximum: 90
+      description: WGS84 latitude, or null when no map point is selected.
+    longitude:
+      type:
+        - number
+        - "null"
+      minimum: -180
+      maximum: 180
+      description: WGS84 longitude, or null when no map point is selected.
     isDefault:
       type: boolean
     createdAt:
@@ -59,9 +79,9 @@ CreateAddressRequest:
   type: object
   description: >-
     Strict body. Unknown properties are rejected. The first address for a user
-    automatically becomes the default.
+    automatically becomes the default. The title is optional. Coordinates can
+    be omitted, supplied as a number pair, or supplied as a null pair.
   required:
-    - title
     - receiverName
     - receiverPhone
     - province
@@ -71,10 +91,12 @@ CreateAddressRequest:
   additionalProperties: false
   properties:
     title:
-      type: string
+      type:
+        - string
+        - "null"
       minLength: 1
       maxLength: 100
-      description: Trimmed before validation.
+      description: Optional customer label. Trimmed before validation.
     receiverName:
       type: string
       minLength: 2
@@ -115,20 +137,58 @@ CreateAddressRequest:
       description: Optional and nullable. Trimmed before validation.
     isDefault:
       type: boolean
+    latitude:
+      type:
+        - number
+        - "null"
+      minimum: -90
+      maximum: 90
+    longitude:
+      type:
+        - number
+        - "null"
+      minimum: -180
+      maximum: 180
+  dependentRequired:
+    latitude: [longitude]
+    longitude: [latitude]
+  allOf:
+    - if:
+        required: [latitude]
+        properties:
+          latitude:
+            type: "null"
+      then:
+        properties:
+          longitude:
+            type: "null"
+    - if:
+        required: [longitude]
+        properties:
+          longitude:
+            type: "null"
+      then:
+        properties:
+          latitude:
+            type: "null"
 
 UpdateAddressRequest:
   type: object
   description: >-
     Strict body. Unknown properties are rejected. At least one property is
     required. isDefault is not accepted here; use PATCH /users/me/addresses/{addressId}/default.
+    Coordinates must be omitted, sent as a number pair, or both set to null to
+    clear the saved map point.
   minProperties: 1
   additionalProperties: false
   properties:
     title:
-      type: string
+      type:
+        - string
+        - "null"
       minLength: 1
       maxLength: 100
-      description: Trimmed before validation.
+      description: Optional customer label. Trimmed before validation; send null to remove it.
     receiverName:
       type: string
       minLength: 2
@@ -167,6 +227,40 @@ UpdateAddressRequest:
         - "null"
       maxLength: 30
       description: Optional and nullable. Trimmed before validation.
+    latitude:
+      type:
+        - number
+        - "null"
+      minimum: -90
+      maximum: 90
+    longitude:
+      type:
+        - number
+        - "null"
+      minimum: -180
+      maximum: 180
+  dependentRequired:
+    latitude: [longitude]
+    longitude: [latitude]
+  allOf:
+    - if:
+        required: [latitude]
+        properties:
+          latitude:
+            type: "null"
+      then:
+        properties:
+          longitude:
+            type: "null"
+    - if:
+        required: [longitude]
+        properties:
+          longitude:
+            type: "null"
+      then:
+        properties:
+          latitude:
+            type: "null"
 
 AddressResponse:
   type: object

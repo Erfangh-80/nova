@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useSession } from "@/features/auth/hooks/use-auth";
-import { Menu } from "lucide-react";
+import { Menu, Store } from "lucide-react";
 
 import { AccountSidebar } from "./account-sidebar";
 import { AccountTopbar } from "./account-topbar";
@@ -96,6 +97,10 @@ function AccountTopbarFallback({ onMenuClick }: { onMenuClick: () => void }) {
                 </div>
             </div>
             <div className="flex items-center gap-2">
+                <Link href="/" aria-label="بازگشت به فروشگاه" title="بازگشت به فروشگاه" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-2.5 text-sm font-semibold text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 sm:px-3 dark:border-white/10 dark:text-slate-300">
+                    <Store aria-hidden="true" size={18} />
+                    <span className="hidden sm:inline">فروشگاه</span>
+                </Link>
                 <span className="hidden h-10 w-10 rounded-xl border border-slate-200 sm:block dark:border-white/10" />
                 <span className="h-10 w-10 rounded-xl border border-slate-200 dark:border-white/10" />
                 <span className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-white/[0.06]" />
