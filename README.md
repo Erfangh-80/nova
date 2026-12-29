@@ -50,6 +50,7 @@ The API does not currently provide an admin user list or admin order listing/sea
 | Client state and forms | TanStack Query, React Hook Form, Zod |
 | Backend | Node.js, Express 5, TypeScript, modular API layers |
 | Database and ORM | PostgreSQL, Prisma 7 with the PostgreSQL driver adapter |
+| Map picker | Leaflet with OpenStreetMap public tiles; no API key required |
 | Authentication | JWT access tokens and rotating opaque refresh tokens; the storefront keeps credentials in HttpOnly cookies and proxies authenticated requests server-side |
 | Testing and API contract | Vitest; Supertest on API tests; OpenAPI 3.1, generated storefront types, and OpenAPI validation |
 
@@ -129,7 +130,7 @@ corepack pnpm install
 cp .env.example .env.local
 ```
 
-The example sets `NOVA_API_URL=http://localhost:3001` and `NOVA_APP_ORIGIN=http://localhost:3000`; adjust them if your local setup differs. These are server-side settings; do not rename them to `NEXT_PUBLIC_*`.
+The example sets `NOVA_API_URL=http://localhost:3001` and `NOVA_APP_ORIGIN=http://localhost:3000`; adjust them if your local setup differs. These are server-side settings; do not rename them to `NEXT_PUBLIC_*`. The address picker uses Leaflet and OpenStreetMap tiles and needs no API key or additional environment variable. Tile loading requires browser internet access; keep the visible OpenStreetMap attribution and follow the public tile usage policy. No geocoding/search service is configured.
 
 Start Next.js (defaults to port `3000`):
 

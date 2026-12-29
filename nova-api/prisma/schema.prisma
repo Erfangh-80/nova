@@ -42,7 +42,7 @@ model User {
 model Address {
   id            String  @id @default(uuid())
   userId        String
-  title         String
+  title         String?
   receiverName  String
   receiverPhone String
   province      String
@@ -51,6 +51,8 @@ model Address {
   postalCode    String
   unit          String?
   plaque        String?
+  latitude      Float?
+  longitude     Float?
   isDefault     Boolean @default(false)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

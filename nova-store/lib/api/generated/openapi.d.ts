@@ -243,7 +243,7 @@ export interface paths {
         put?: never;
         /**
          * Create user address
-         * @description Strict body. The first address becomes default. Sending isDefault true unsets any previous default. Uses Bearer auth only (no active-user check).
+         * @description Strict body. The first address becomes default. Sending isDefault true unsets any previous default. Coordinates are optional and must be sent together. Uses Bearer auth only (no active-user check).
          */
         post: operations["createAddress"];
         delete?: never;
@@ -278,7 +278,7 @@ export interface paths {
         head?: never;
         /**
          * Update one user address
-         * @description Strict body with at least one field. isDefault is not accepted here; use the dedicated default endpoint.
+         * @description Strict body with at least one field. isDefault is not accepted here; use the dedicated default endpoint. Omitted coordinates remain unchanged; send both coordinates to replace them or both as null to clear them.
          */
         patch: operations["updateAddress"];
         trace?: never;
@@ -301,7 +301,7 @@ export interface paths {
         head?: never;
         /**
          * Set an address as default
-         * @description Marks the owned address as default and unsets any other default address. No request body.
+         * @description Marks the owned address as default and unsets any other default address. The operation updates only isDefault and preserves saved coordinates. No request body.
          */
         patch: operations["setDefaultAddress"];
         trace?: never;
@@ -1096,7 +1096,8 @@ export interface components {
             id: string;
             /** Format: uuid */
             userId: string;
-            title: string;
+            /** @description Optional customer label. Null when no title was supplied. */
+            title: string | null;
             receiverName: string;
             receiverPhone: string;
             province: string;
@@ -1105,16 +1106,20 @@ export interface components {
             postalCode: string;
             unit: string | null;
             plaque: string | null;
+            /** @description WGS84 latitude, or null when no map point is selected. */
+            latitude: number | null;
+            /** @description WGS84 longitude, or null when no map point is selected. */
+            longitude: number | null;
             isDefault: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description Strict body. Unknown properties are rejected. The first address for a user automatically becomes the default. */
+        /** @description Strict body. Unknown properties are rejected. The first address for a user automatically becomes the default. The title is optional. Coordinates can be omitted, supplied as a number pair, or supplied as a null pair. */
         CreateAddressRequest: {
-            /** @description Trimmed before validation. */
-            title: string;
+            /** @description Optional customer label. Trimmed before validation. */
+            title?: string | null;
             /** @description Trimmed before validation. */
             receiverName: string;
             receiverPhone: string;
@@ -1130,11 +1135,13 @@ export interface components {
             /** @description Optional and nullable. Trimmed before validation. */
             plaque?: string | null;
             isDefault?: boolean;
-        };
-        /** @description Strict body. Unknown properties are rejected. At least one property is required. isDefault is not accepted here; use PATCH /users/me/addresses/{addressId}/default. */
+            latitude?: number | null;
+            longitude?: number | null;
+        } & (unknown & unknown);
+        /** @description Strict body. Unknown properties are rejected. At least one property is required. isDefault is not accepted here; use PATCH /users/me/addresses/{addressId}/default. Coordinates must be omitted, sent as a number pair, or both set to null to clear the saved map point. */
         UpdateAddressRequest: {
-            /** @description Trimmed before validation. */
-            title?: string;
+            /** @description Optional customer label. Trimmed before validation; send null to remove it. */
+            title?: string | null;
             /** @description Trimmed before validation. */
             receiverName?: string;
             receiverPhone?: string;
@@ -1149,7 +1156,9 @@ export interface components {
             unit?: string | null;
             /** @description Optional and nullable. Trimmed before validation. */
             plaque?: string | null;
-        };
+            latitude?: number | null;
+            longitude?: number | null;
+        } & (unknown & unknown);
         AddressResponse: {
             data: components["schemas"]["Address"];
         };

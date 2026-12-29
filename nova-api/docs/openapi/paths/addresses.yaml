@@ -6,7 +6,8 @@ addresses:
     summary: Create user address
     description: >-
       Strict body. The first address becomes default. Sending isDefault true
-      unsets any previous default. Uses Bearer auth only (no active-user check).
+      unsets any previous default. Coordinates are optional and must be sent
+      together. Uses Bearer auth only (no active-user check).
     security:
       - bearerAuth: []
     requestBody:
@@ -27,6 +28,8 @@ addresses:
                 address: "Main Street, Building 10"
                 postalCode: "1234567890"
                 plaque: "10"
+                latitude: 35.6892
+                longitude: 51.3890
                 unit: "2"
     responses:
       '201':
@@ -51,6 +54,8 @@ addresses:
                     postalCode: "1234567890"
                     unit: "2"
                     plaque: "10"
+                    latitude: 35.6892
+                    longitude: 51.3890
                     isDefault: true
                     createdAt: "2026-12-16T10:10:00.000Z"
                     updatedAt: "2026-12-16T10:10:00.000Z"
@@ -91,6 +96,8 @@ addresses:
                       postalCode: "1234567890"
                       unit: "2"
                       plaque: "10"
+                      latitude: 35.6892
+                      longitude: 51.3890
                       isDefault: true
                       createdAt: "2026-12-16T10:10:00.000Z"
                       updatedAt: "2026-12-16T10:10:00.000Z"
@@ -133,6 +140,8 @@ addressById:
                     postalCode: "1234567890"
                     unit: "2"
                     plaque: "10"
+                    latitude: 35.6892
+                    longitude: 51.3890
                     isDefault: true
                     createdAt: "2026-12-16T10:10:00.000Z"
                     updatedAt: "2026-12-16T10:10:00.000Z"
@@ -159,7 +168,8 @@ addressById:
     summary: Update one user address
     description: >-
       Strict body with at least one field. isDefault is not accepted here; use
-      the dedicated default endpoint.
+      the dedicated default endpoint. Omitted coordinates remain unchanged;
+      send both coordinates to replace them or both as null to clear them.
     security:
       - bearerAuth: []
     requestBody:
@@ -196,6 +206,8 @@ addressById:
                     postalCode: "1234567890"
                     unit: "2"
                     plaque: "10"
+                    latitude: 35.6892
+                    longitude: 51.3890
                     isDefault: true
                     createdAt: "2026-12-16T10:10:00.000Z"
                     updatedAt: "2026-12-16T10:15:00.000Z"
@@ -266,7 +278,9 @@ addressDefault:
     tags:
       - Addresses
     summary: Set an address as default
-    description: Marks the owned address as default and unsets any other default address. No request body.
+    description: >-
+      Marks the owned address as default and unsets any other default address.
+      The operation updates only isDefault and preserves saved coordinates. No request body.
     security:
       - bearerAuth: []
     responses:
@@ -292,6 +306,8 @@ addressDefault:
                     postalCode: "1234567890"
                     unit: "2"
                     plaque: "20"
+                    latitude: null
+                    longitude: null
                     isDefault: true
                     createdAt: "2026-12-16T10:10:00.000Z"
                     updatedAt: "2026-12-16T10:20:00.000Z"
