@@ -8,8 +8,8 @@ import app from "../../../src/app.js";
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
-const EXPECTED_OPERATION_COUNT = 53;
-const EXPECTED_PATH_COUNT = 36;
+const EXPECTED_OPERATION_COUNT = 55;
+const EXPECTED_PATH_COUNT = 38;
 
 const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/": ["get"],
@@ -47,6 +47,8 @@ const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/orders/{orderId}/cancel": ["post"],
     "/admin/products": ["get"],
     "/admin/dashboard": ["get"],
+    "/admin/orders": ["get"],
+    "/admin/orders/{orderId}": ["get"],
     "/admin/orders/{orderId}/status": ["patch"],
 };
 
@@ -242,6 +244,14 @@ describe("OpenAPI documentation", () => {
         const adminDashboard = getPathItem(document, "/admin/dashboard");
         const dashboardGet = adminDashboard.get as JsonObject;
         expect(dashboardGet.security).toEqual([{ bearerAuth: [] }]);
+
+        const adminOrders = getPathItem(document, "/admin/orders");
+        const adminOrdersGet = adminOrders.get as JsonObject;
+        expect(adminOrdersGet.security).toEqual([{ bearerAuth: [] }]);
+
+        const adminOrder = getPathItem(document, "/admin/orders/{orderId}");
+        const adminOrderGet = adminOrder.get as JsonObject;
+        expect(adminOrderGet.security).toEqual([{ bearerAuth: [] }]);
 
         const products = getPathItem(document, "/products");
         const productsPost = products.post as JsonObject;

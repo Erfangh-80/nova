@@ -11,4 +11,8 @@ export const queryKeys = {
     },
     favorites: () => ["favorites"] as const,
     cart: () => ["cart"] as const,
+    admin: {
+        orders: (filters: { page: number; limit: number; search: string; status: string }) => ["admin", "orders", filters] as const,
+        order: (orderId: string) => ["admin", "orders", orderId] as const,
+    },
 };

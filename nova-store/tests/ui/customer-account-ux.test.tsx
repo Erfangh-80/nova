@@ -18,6 +18,7 @@ vi.mock("next/navigation", async importOriginal => {
 import { QueryProvider } from "@/components/providers/query-provider";
 import { AccountTopbar } from "@/features/account/components/account-topbar";
 import { AddressesView } from "@/features/account/components/addresses/addresses-view";
+import { AddressFormDialog } from "@/features/account/components/addresses/address-form-dialog";
 import { WishlistView } from "@/features/account/components/wishlist/wishlist-view";
 
 type Product = ApiSchemas["Product"];
@@ -57,7 +58,7 @@ describe("customer account UX", () => {
     beforeEach(() => favoriteHook.useFavorites.mockReset());
 
     it("keeps the address form accessible with optional title, required recipient, editable fields, and optional map", () => {
-        const markup = renderWithQueryProvider(<AddressesView />);
+        const markup = renderWithQueryProvider(<AddressesView formOnly />);
 
         expect(markup).toContain('placeholder="مثلاً خانه یا محل کار"');
         expect(markup).toContain('aria-label="عنوان نشانی (اختیاری)"');
@@ -69,7 +70,16 @@ describe("customer account UX", () => {
         expect(markup).toMatch(/id="address-receiverName"[^>]*required/);
         expect(markup).toContain("نقشهٔ انتخاب موقعیت نشانی");
         expect(markup).toContain("نشانی نوشتاری همچنان امکان‌پذیر است");
-        expect(markup).toContain("در حال دریافت آدرس‌ها");
+        expect(markup).toContain("عنوان دلخواه است؛ نام گیرنده");
+    });
+
+    it("provides an accessible native address dialog with a mobile full-screen surface", () => {
+        const markup = renderToStaticMarkup(<AddressFormDialog open={false} onClose={() => undefined}><p>نشانی جدید</p></AddressFormDialog>);
+        expect(markup).toContain("<dialog");
+        expect(markup).toContain('aria-labelledby="customer-address-dialog-title"');
+        expect(markup).toContain('aria-label="بستن پنجرهٔ نشانی"');
+        expect(markup).toContain("h-dvh max-h-dvh w-full max-w-none");
+        expect(markup).toContain("sm:max-w-3xl");
     });
 
     it("provides an obvious storefront return link on account navigation", () => {

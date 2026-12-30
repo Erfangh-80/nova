@@ -817,6 +817,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List and search orders for administration
+         * @description Admin-only paginated order listing ordered by creation date descending. Search matches the order number, recipient name or phone, and customer email, first name, last name, or phone. Status is an exact optional filter. Customer contact fields are limited to information stored on the user and order snapshot; no payment or delivery events are provided.
+         */
+        get: operations["listAdminOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Order UUID validated by Zod before the handler runs. */
+                orderId: components["parameters"]["OrderIdPathParam"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one order for administration
+         * @description Admin-only order details including the customer summary.
+         */
+        get: operations["getAdminOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/{orderId}/status": {
         parameters: {
             query?: never;
@@ -1467,6 +1510,17 @@ export interface components {
         OrderListResponse: {
             data: components["schemas"]["Order"][];
         };
+        AdminOrder: {
+            order: components["schemas"]["Order"];
+            customer: components["schemas"]["AdminOrderCustomer"];
+        };
+        AdminOrderResponse: {
+            data: components["schemas"]["AdminOrder"];
+        };
+        AdminOrderListResponse: {
+            data: components["schemas"]["AdminOrder"][];
+            meta: components["schemas"]["PaginationMeta"];
+        };
         DashboardStats: {
             users: components["schemas"]["DashboardUserStats"];
             products: components["schemas"]["DashboardProductStats"];
@@ -1542,6 +1596,15 @@ export interface components {
         };
         DashboardCategoryStats: {
             total: number;
+        };
+        AdminOrderCustomer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            firstName: string | null;
+            lastName: string | null;
+            phone: string | null;
         };
     };
     responses: {
@@ -3706,6 +3769,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listAdminOrders: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-based). Coerced from the query string. */
+                page?: components["parameters"]["PageParam"];
+                /** @description Items per page (1-100). Coerced from the query string. */
+                limit?: components["parameters"]["LimitParam"];
+                /** @description Case-insensitive contains search. Trimmed; 1-100 characters. */
+                search?: components["parameters"]["SearchParam"];
+                /** @description Filter by the current order status. */
+                status?: components["schemas"]["OrderStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated orders with customer summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderListResponse"];
+                };
+            };
+            400: components["responses"]["FieldValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getAdminOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Order UUID validated by Zod before the handler runs. */
+                orderId: components["parameters"]["OrderIdPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Order and customer details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderResponse"];
+                };
+            };
+            /** @description Invalid orderId format. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Order not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                };
+            };
             500: components["responses"]["InternalServerError"];
         };
     };

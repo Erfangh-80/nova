@@ -102,6 +102,85 @@ adminDashboard:
       '500':
         $ref: "../schemas/common.yaml#/responses/InternalServerError"
 
+adminOrders:
+  get:
+    operationId: listAdminOrders
+    tags:
+      - Admin
+      - Orders
+    summary: List and search orders for administration
+    description: >-
+      Admin-only paginated order listing ordered by creation date descending.
+      Search matches the order number, recipient name or phone, and customer
+      email, first name, last name, or phone. Status is an exact optional filter.
+      Customer contact fields are limited to information stored on the user and
+      order snapshot; no payment or delivery events are provided.
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: "../schemas/common.yaml#/parameters/PageParam"
+      - $ref: "../schemas/common.yaml#/parameters/LimitParam"
+      - $ref: "../schemas/common.yaml#/parameters/SearchParam"
+      - name: status
+        in: query
+        required: false
+        description: Filter by the current order status.
+        schema:
+          $ref: "../schemas/order.yaml#/OrderStatus"
+    responses:
+      '200':
+        description: Paginated orders with customer summaries.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/order.yaml#/AdminOrderListResponse"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/FieldValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+adminOrder:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/OrderIdPathParam"
+  get:
+    operationId: getAdminOrder
+    tags:
+      - Admin
+      - Orders
+    summary: Get one order for administration
+    description: Admin-only order details including the customer summary.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Order and customer details.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/order.yaml#/AdminOrderResponse"
+      '400':
+        description: Invalid orderId format.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Order not found.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
 adminOrderStatus:
   parameters:
     - $ref: "../schemas/common.yaml#/parameters/OrderIdPathParam"
