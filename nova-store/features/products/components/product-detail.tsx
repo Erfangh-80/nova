@@ -5,6 +5,7 @@ import { ProductSlider } from "@/features/products/components/product-slider";
 import { ProductActions } from "@/features/products/components/product-actions";
 import { ProductImageGallery } from "./product-image-gallery";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { productAvailabilityColor } from "@/features/orders/status-colors";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -23,7 +24,7 @@ export function ProductDetail({
     categoryError?: boolean;
     relatedError?: boolean;
 }) {
-    const inStock = product.stock > 0;
+    const inStock = product.stock > 0 && product.isActive && product.status === "PUBLISHED";
 
     return (
         <main className="min-h-screen bg-background">
@@ -48,11 +49,7 @@ export function ProductDetail({
 
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                                inStock
-                                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                    : "bg-muted text-muted-foreground ring-1 ring-inset ring-border"
-                            }`}>
+                            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${inStock ? productAvailabilityColor.available : productAvailabilityColor.unavailable}`}>
                                 {inStock ? <BadgeCheck aria-hidden="true" className="size-3.5" /> : null}
                                 {inStock ? "موجود در فروشگاه" : "در حال حاضر ناموجود"}
                             </span>
@@ -99,7 +96,7 @@ export function ProductDetail({
                                 </div>
 
                                 <div className={`flex min-w-36 items-center gap-3 rounded-xl px-3 py-2.5 ${
-                                    inStock ? "bg-emerald-50/80 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" : "bg-muted text-muted-foreground"
+                                    inStock ? productAvailabilityColor.available : productAvailabilityColor.unavailable
                                 }`}>
                                     <PackageCheck aria-hidden="true" className="size-5 shrink-0" />
                                     <div>

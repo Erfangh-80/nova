@@ -11,6 +11,7 @@ import { primaryProductImage } from "@/features/products/utils/product-image-url
 import { useFavorites } from "@/features/account/hooks/use-favorites";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { statusTextColor } from "@/features/orders/status-colors";
 
 const actionClass = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-wait disabled:opacity-50";
 
@@ -19,9 +20,9 @@ function formatAddedDate(value: string) {
 }
 
 function availability(product: ApiSchemas["Product"]) {
-    if (product.stock < 1) return { available: false, label: "ناموجود", className: "text-slate-500" };
-    if (!product.isActive || product.status !== "PUBLISHED") return { available: false, label: "در دسترس نیست", className: "text-amber-700 dark:text-amber-300" };
-    return { available: true, label: "موجود", className: "text-emerald-700 dark:text-emerald-300" };
+    if (product.stock < 1) return { available: false, label: "ناموجود", className: statusTextColor.error };
+    if (!product.isActive || product.status !== "PUBLISHED") return { available: false, label: "در دسترس نیست", className: statusTextColor.error };
+    return { available: true, label: "موجود", className: statusTextColor.success };
 }
 
 export function WishlistView() {
@@ -108,8 +109,8 @@ export function WishlistView() {
                                             <td className={`px-4 py-3 text-xs font-semibold ${stock.className}`}>{stock.label}</td>
                                             <td className="px-4 py-3">
                                                 <div className="flex flex-wrap items-center gap-1">
-                                                    <Link href={productHref} className={`${actionClass} text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}>
-                                                        <Eye aria-hidden="true" size={15} />مشاهده
+                                                    <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}>
+                                                        <Eye aria-hidden="true" size={16} />
                                                     </Link>
                                                     {stock.available && <button type="button" disabled={addCart.isPending} onClick={() => addCart.mutate(product.id)} className={`${actionClass} bg-rose-500 text-white hover:bg-rose-600`}>
                                                         <ShoppingBag aria-hidden="true" size={15} />{addCart.isPending && addCart.variables === product.id ? "در حال افزودن..." : "افزودن به سبد"}
@@ -142,7 +143,7 @@ export function WishlistView() {
                                         <p className="mt-1 break-words text-xs text-slate-500">{formatPrice(product.price)} تومان</p>
                                         <p className={`mt-1 text-xs font-medium ${stock.className}`}>{stock.label}</p>
                                         <div className="mt-2 flex flex-wrap gap-1">
-                                            <Link href={productHref} className={`${actionClass} px-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}><Eye aria-hidden="true" size={14} />مشاهده</Link>
+                                            <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}><Eye aria-hidden="true" size={16} /></Link>
                                             {stock.available && <button type="button" disabled={addCart.isPending} onClick={() => addCart.mutate(product.id)} className={`${actionClass} px-2 bg-rose-500 text-white hover:bg-rose-600`}><ShoppingBag aria-hidden="true" size={14} />افزودن</button>}
                                             <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(product.id)} aria-label={`حذف ${product.name} از علاقه‌مندی‌ها`} className={`${actionClass} px-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10`}><Trash2 aria-hidden="true" size={14} />حذف</button>
                                         </div>

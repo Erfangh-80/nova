@@ -16,6 +16,7 @@ import { getBrowserApiClient } from "@/lib/api/browser";
 import { useSession } from "@/features/auth/hooks/use-auth";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { orderStatusClass } from "@/features/orders/order-status";
 import type { ApiSchemas } from "@/lib/api/types";
 
 const statusLabel: Record<ApiSchemas["OrderStatus"], string> = {
@@ -94,7 +95,7 @@ export function AccountDashboard() {
                 </div>
                 {orders.isPending ? <p role="status" className="text-sm text-slate-500">در حال دریافت سفارش‌ها...</p>
                     : orders.isError ? <p role="alert" className="text-sm text-rose-600">دریافت سفارش‌ها ناموفق بود.</p>
-                    : latestOrders.length ? <div className="space-y-3">{latestOrders.map((order) => <article key={order.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-white/10"><div className="min-w-0 flex-1"><p className="text-sm font-bold">شماره سفارش: <span dir="ltr" className="inline-block">{order.orderNumber}</span></p><p className="mt-2 text-xs text-slate-400">تاریخ: {new Date(order.createdAt).toLocaleDateString("fa-IR")}</p></div><div className="flex flex-wrap items-center gap-3"><span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs dark:bg-white/10">{order.status === "DELIVERED" ? <CircleCheck size={14} /> : <Clock3 size={14} />}{statusLabel[order.status]}</span><span className="text-sm font-bold">{money(order.total)}</span><Link href={`/account/orders/${order.id}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-500">جزئیات <ChevronLeft size={15} /></Link></div></article>)}</div>
+                    : latestOrders.length ? <div className="space-y-3">{latestOrders.map((order) => <article key={order.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-white/10"><div className="min-w-0 flex-1"><p className="text-sm font-bold">شماره سفارش: <span dir="ltr" className="inline-block">{order.orderNumber}</span></p><p className="mt-2 text-xs text-slate-400">تاریخ: {new Date(order.createdAt).toLocaleDateString("fa-IR")}</p></div><div className="flex flex-wrap items-center gap-3"><span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs ${orderStatusClass[order.status]}`}>{order.status === "DELIVERED" ? <CircleCheck size={14} /> : <Clock3 size={14} />}{statusLabel[order.status]}</span><span className="text-sm font-bold">{money(order.total)}</span><Link href={`/account/orders/${order.id}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-500">جزئیات <ChevronLeft size={15} /></Link></div></article>)}</div>
                     : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">هنوز سفارشی ثبت نکرده‌اید.</p>}
             </section>
 

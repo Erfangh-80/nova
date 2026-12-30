@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { ArrowUpLeft, ClipboardList } from "lucide-react";
+import { ArrowUpLeft, ClipboardList, Eye } from "lucide-react";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
@@ -82,7 +82,7 @@ export function OrdersView() {
                                     <td className="border-b border-l border-slate-100 px-4 py-4 tabular-nums dark:border-white/[0.07]">{itemCount(order).toLocaleString("fa-IR")}</td>
                                     <td className="border-b border-l border-slate-100 px-4 py-4 font-semibold tabular-nums dark:border-white/[0.07]">{formatPrice(order.total)} <span className="text-xs font-normal text-slate-500">تومان</span></td>
                                     <td className="border-b border-l border-slate-100 px-4 py-4 dark:border-white/[0.07]"><StatusBadge status={order.status} /></td>
-                                    <td className="border-b border-slate-100 px-4 py-4 dark:border-white/[0.07]"><Link href={`/account/orders/${encodeURIComponent(order.id)}`} className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold hover:border-rose-300 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:border-white/10">مشاهده</Link></td>
+                                    <td className="border-b border-slate-100 px-4 py-4 dark:border-white/[0.07]"><Link href={`/account/orders/${encodeURIComponent(order.id)}`} title="مشاهده" aria-label="مشاهده" className="inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 hover:border-rose-300 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:border-white/10"><Eye aria-hidden="true" size={17} /></Link></td>
                                 </tr>)}
                             </tbody>
                         </table>

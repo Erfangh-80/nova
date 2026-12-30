@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, MapPin, Plus, ShoppingBag } from "lucide-react";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
 import { ProductImageView } from "@/features/products/components/product-image-view";
+import { ProductCartControl } from "@/features/products/components/product-cart-control";
 import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
@@ -45,10 +46,10 @@ function StepIndicator({ current }: { current: 1 | 2 | 3 }) {
             const step = index + 1;
             const active = step === current;
             const done = step < current;
-            return <li key={label} aria-current={active ? "step" : undefined} className="relative flex flex-col items-center gap-2 text-center">
-                {index < stepLabels.length - 1 && <span aria-hidden="true" className={`absolute right-1/2 top-4 h-px w-full ${done ? "bg-rose-400" : "bg-slate-200 dark:bg-white/10"}`} />}
-                <span className={`relative z-10 flex size-8 items-center justify-center rounded-full border text-xs font-bold ${active || done ? "border-rose-500 bg-rose-500 text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/15 dark:bg-[#171923]"}`}>{done ? <Check aria-hidden="true" size={15} /> : step.toLocaleString("fa-IR")}</span>
-                <span className={`text-[11px] sm:text-sm ${active ? "font-bold text-rose-600 dark:text-rose-300" : "text-slate-500"}`}>{label}</span>
+            return <li key={label} aria-current={active ? "step" : undefined} className="relative flex min-w-0 flex-col items-center gap-2 text-center">
+                {index < stepLabels.length - 1 && <span aria-hidden="true" className={`absolute right-1/2 top-4 h-px w-full border-t border-dashed ${done ? "border-emerald-500" : "border-slate-300 dark:border-white/20"}`} />}
+                <span className={`relative z-10 flex size-8 items-center justify-center rounded-full border text-xs font-bold ${active ? "border-primary bg-primary text-primary-foreground" : done ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/15 dark:bg-[#171923]"}`}>{done ? <Check aria-hidden="true" size={15} /> : step.toLocaleString("fa-IR")}</span>
+                <span className={`max-w-full px-1 text-[11px] leading-5 sm:text-sm ${active ? "font-bold text-primary" : done ? "font-medium text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`}>{label}</span>
             </li>;
         })}
     </ol>;
@@ -87,12 +88,8 @@ export function CartView() {
         if (orders.data && knownOrderIds.current === null) knownOrderIds.current = new Set(orders.data.map(order => order.id));
     }, [orders.data]);
 
-    const update = useMutation({
-        mutationFn: ({ id, quantity }: { id: string; quantity: number }) => getBrowserApiClient().patch<ApiSchemas["CartResponse"], ApiSchemas["UpdateCartItemRequest"]>(`/cart/items/${encodeURIComponent(id)}`, { body: { quantity } }),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cart() }),
-    });
-    const remove = useMutation({
-        mutationFn: (id: string) => getBrowserApiClient().delete(`/cart/items/${encodeURIComponent(id)}`),
+    const clear = useMutation({
+        mutationFn: () => getBrowserApiClient().delete<ApiSchemas["CartResponse"]>("/cart"),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cart() }),
     });
     const checkout = useMutation({
@@ -125,12 +122,14 @@ export function CartView() {
 
     const selectedAddressId = addressId || addresses.data?.find(address => address.isDefault)?.id || addresses.data?.[0]?.id || "";
     const selectedAddress = addresses.data?.find(address => address.id === selectedAddressId) ?? null;
-    const cartRequestFailed = update.isError || remove.isError;
+    const cartRequestFailed = clear.isError;
+    const quantityMutations = useMutationState({ filters: { mutationKey: ["cart", "product-quantity"], status: "pending" } });
+    const quantityPending = quantityMutations.length > 0;
 
-    if (cart.isPending) return <p role="status" className="rounded-2xl border p-8 text-center text-sm text-slate-500">در حال دریافت سبد خرید...</p>;
-    if (cart.isError) return <div className="rounded-2xl border p-8 text-center"><ErrorMessage>دریافت سبد خرید ناموفق بود.</ErrorMessage><button type="button" onClick={() => void cart.refetch()} className="mt-3 text-sm underline">تلاش دوباره</button></div>;
+    if (cart.isPending) return <p role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#171923]">در حال دریافت سبد خرید...</p>;
+    if (cart.isError) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-white/10 dark:bg-[#171923]"><ErrorMessage>دریافت سبد خرید ناموفق بود.</ErrorMessage><button type="button" onClick={() => void cart.refetch()} className="mt-3 text-sm underline">تلاش دوباره</button></div>;
     const currentCart = cart.data;
-    if (currentCart.items.length === 0) return <section className="rounded-2xl border border-dashed p-12 text-center"><ShoppingBag className="mx-auto text-slate-400" /><h2 className="mt-3 font-bold">سبد خرید خالی است</h2><Link className="mt-4 inline-block text-sm text-rose-500" href="/products">مشاهده محصولات</Link></section>;
+    if (currentCart.items.length === 0) return <section className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-12 text-center dark:border-white/15 dark:bg-[#171923]"><span className="flex size-16 items-center justify-center rounded-full bg-slate-100 dark:bg-white/[0.05]"><ShoppingBag aria-hidden="true" className="size-7 text-slate-400" /></span><h2 className="mt-4 font-bold">سبد خرید خالی است</h2><p className="mt-2 text-sm text-slate-500">محصولات موردنیاز را انتخاب کنید تا اینجا ببینید.</p><Link className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" href="/products">مشاهده محصولات</Link></section>;
 
     function continueToReview() {
         if (!selectedAddress) {
@@ -174,47 +173,60 @@ export function CartView() {
         checkout.mutate(selectedAddress.id);
     }
 
-    return <div className="mx-auto max-w-5xl space-y-5">
+    return <div className="mx-auto max-w-6xl space-y-5">
         <header className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
-            <h1 className="text-xl font-extrabold">ثبت سفارش</h1>
-            <p className="mt-1 text-sm text-slate-500">نشانی را انتخاب کنید، جزئیات را بازبینی و سفارش را نهایی کنید. پرداخت آنلاین در این فرایند انجام نمی‌شود.</p>
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold">سبد خرید</h1><p className="mt-1 text-sm text-slate-500">اقلام انتخابی و ثبت سفارش</p></div><p className="text-sm text-slate-500">{currentCart.totalQuantity.toLocaleString("fa-IR")} عدد کالا</p></div>
             <div className="mt-6"><StepIndicator current={step} /></div>
         </header>
 
         {submitError && <ErrorMessage>{submitError}</ErrorMessage>}
         {addressCreated && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300">نشانی ذخیره و برای این سفارش انتخاب شد.</p>}
-        {cartRequestFailed && <ErrorMessage>به‌روزرسانی سبد انجام نشد؛ پیش از ادامه دوباره تلاش کنید.</ErrorMessage>}
 
-        {step === 1 && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">مرحلهٔ ۱ · نشانی تحویل</h2><p className="mt-1 text-sm text-slate-500">نشانی‌ای را انتخاب کنید که سفارش برای آن ارسال شود.</p></div><button type="button" onClick={() => setAddressModalOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold hover:border-rose-300 dark:border-white/10"><Plus size={16} />افزودن نشانی</button></div>
-            {addresses.isPending ? <p role="status" className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500 dark:bg-white/[0.03]">در حال دریافت نشانی‌ها...</p> : addresses.isError ? <div><ErrorMessage>دریافت نشانی‌ها ناموفق بود.</ErrorMessage><button type="button" onClick={() => void addresses.refetch()} className="mt-2 text-sm underline">تلاش دوباره</button></div> : addresses.data.length === 0 ? <div className="rounded-xl border border-dashed p-6 text-center"><p className="text-sm text-slate-500">برای ادامه یک نشانی ثبت کنید.</p><button type="button" onClick={() => setAddressModalOpen(true)} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-rose-500 px-4 text-sm font-semibold text-white"><Plus size={16} />ثبت نشانی</button></div> : <fieldset className="grid gap-3 md:grid-cols-2"><legend className="sr-only">انتخاب نشانی تحویل</legend>{addresses.data.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors ${addressId === address.id ? "border-rose-400 bg-rose-50/60 dark:bg-rose-500/[0.06]" : "border-slate-200 dark:border-white/10"}`}><input type="radio" name="delivery-address" value={address.id} checked={selectedAddressId === address.id} onChange={() => { setAddressId(address.id); setSubmitError(null); }} className="mt-1 size-4 accent-rose-500" /><span className="min-w-0"><span className="flex flex-wrap items-center gap-2 font-semibold">{addressTitle(address)}{address.isDefault && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">پیش‌فرض</span>}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{address.receiverName} · {address.receiverPhone}</span><span className="mt-1 block break-words text-xs leading-5 text-slate-600 dark:text-slate-300">{address.province}، {address.city}، {address.address}</span></span></label>)}</fieldset>}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><p className="text-xs text-slate-500">{currentCart.totalQuantity.toLocaleString("fa-IR")} عدد کالا در سبد</p><button type="button" disabled={addresses.isPending || addresses.isError || !selectedAddress} onClick={continueToReview} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-500 px-5 text-sm font-bold text-white disabled:opacity-50">ادامه به بازبینی<ArrowLeft size={16} /></button></div>
-        </section>}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <section className="space-y-3" aria-label="اقلام سبد خرید">
+                {step < 3 ? <>
+                    {currentCart.items.map(item => <article key={item.id} className="flex min-w-0 flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
+                        <Link href={`/products/${encodeURIComponent(item.productId)}`} aria-label={`مشاهده ${item.product.name}`} className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:size-24">
+                            <ProductImageView image={primaryProductImage(item.product.images)} productName={item.product.name} sizes="96px" />
+                        </Link>
+                        <div className="min-w-0 flex-1"><Link href={`/products/${encodeURIComponent(item.productId)}`} className="break-words text-sm font-bold hover:text-primary sm:text-base">{item.product.name}</Link><p className="mt-1 text-xs text-slate-500">قیمت واحد {formatPrice(item.unitPrice)} تومان · موجودی {item.product.stock.toLocaleString("fa-IR")}</p></div>
+                        <div className="min-w-28 text-left"><span className="text-[11px] text-slate-500">جمع ردیف</span><strong className="mt-1 block text-sm tabular-nums">{formatPrice(item.lineTotal)} <span className="text-xs font-normal">تومان</span></strong></div>
+                        <div className="flex items-center gap-2" aria-label={`تعداد ${item.product.name}`}>
+                            <ProductCartControl productId={item.productId} productName={item.product.name} stock={item.product.stock} isActive={item.product.stock > 0} showRemove />
+                        </div>
+                    </article>)}
+                    {step === 2 && selectedAddress && <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5"><h2 className="flex items-center gap-2 text-sm font-bold"><MapPin aria-hidden="true" className="size-4 text-primary" />نشانی تحویل انتخاب‌شده</h2><p className="mt-2 text-sm font-semibold">{addressTitle(selectedAddress)} · {selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-xs leading-6 text-slate-500">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}، پلاک {selectedAddress.plaque || "—"}، واحد {selectedAddress.unit || "—"}، کد پستی {selectedAddress.postalCode}</p></section>}
+                </> : <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
+                    <div><h2 className="font-bold">مرحلهٔ ۳ · تأیید و ثبت سفارش</h2><p className="mt-1 text-sm text-slate-500">نشانی و مبلغ را بررسی کنید و سپس صریحاً سفارش را ثبت کنید.</p></div>
+                    {selectedAddress ? <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><p className="text-xs text-slate-500">گیرنده و نشانی نهایی</p><p className="mt-2 text-sm font-semibold">{selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-sm leading-6">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}، پلاک {selectedAddress.plaque || "—"}، واحد {selectedAddress.unit || "—"}</p><p className="mt-1 text-xs text-slate-500">کد پستی: {selectedAddress.postalCode}</p></div> : <ErrorMessage>نشانی معتبر در دسترس نیست.</ErrorMessage>}
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/[0.07] dark:border-white/10">{currentCart.items.map(item => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-3 text-sm"><span className="min-w-0 break-words">{item.product.name} × {item.quantity.toLocaleString("fa-IR")}</span><strong className="shrink-0 tabular-nums">{formatPrice(item.lineTotal)} تومان</strong></div>)}</div>
+                    <p className="text-xs leading-5 text-slate-500">این مرحله پرداخت آنلاین نیست. سفارش واقعی در سامانه ایجاد می‌شود و وضعیت backend نمایش داده خواهد شد.</p>
+                    {checkout.isPending && <p role="status" className="text-sm text-slate-500">در حال ثبت سفارش...</p>}
+                </section>}
+                {cartRequestFailed && <ErrorMessage>به‌روزرسانی سبد انجام نشد؛ وضعیت دوباره بررسی کنید و تلاش کنید.</ErrorMessage>}
+            </section>
 
-        {step === 2 && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
-            <div><h2 className="font-bold">مرحلهٔ ۲ · بازبینی سفارش</h2><p className="mt-1 text-sm text-slate-500">تعداد و مبالغ محصولات و نشانی تحویل را پیش از ثبت نهایی بررسی کنید.</p></div>
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/[0.07] dark:border-white/10">
-                {currentCart.items.map(item => <article key={item.id} className="flex min-w-0 flex-wrap items-center gap-3 p-3 sm:gap-4 sm:p-4">
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-slate-50 dark:bg-white/[0.035]"><ProductImageView image={primaryProductImage(item.product.images)} productName={item.product.name} sizes="56px" /></div>
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{item.product.name}</p><p className="mt-1 text-xs text-slate-500">{formatPrice(item.unitPrice)} تومان برای هر عدد</p></div>
-                    <div className="text-sm">تعداد {item.quantity.toLocaleString("fa-IR")}</div>
-                    <strong className="min-w-28 text-left text-sm">{formatPrice(item.lineTotal)} تومان</strong>
-                    <div className="flex items-center gap-1"><button type="button" aria-label={`کاهش تعداد ${item.product.name}`} disabled={update.isPending || remove.isPending} onClick={() => item.quantity <= 1 ? remove.mutate(item.productId) : update.mutate({ id: item.productId, quantity: item.quantity - 1 })} className="size-8 rounded-lg border border-slate-200 disabled:opacity-40 dark:border-white/10">−</button><button type="button" aria-label={`افزایش تعداد ${item.product.name}`} disabled={update.isPending || item.quantity >= item.product.stock} onClick={() => update.mutate({ id: item.productId, quantity: item.quantity + 1 })} className="size-8 rounded-lg border border-slate-200 disabled:opacity-40 dark:border-white/10">＋</button></div>
-                </article>)}
-            </div>
-            {selectedAddress ? <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><h3 className="flex items-center gap-2 text-sm font-bold"><MapPin size={16} className="text-rose-500" />نشانی تحویل</h3><p className="mt-2 text-sm">{addressTitle(selectedAddress)} · {selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-xs leading-5 text-slate-500">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}</p></div> : <ErrorMessage>نشانی انتخاب‌شده حذف یا غیرفعال شده است؛ به مرحلهٔ قبل برگردید.</ErrorMessage>}
-            <div className="flex flex-wrap justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-white/[0.03]"><div><p className="text-xs text-slate-500">مبلغ فعلی محصولات</p><p className="mt-1 text-lg font-extrabold">{formatPrice(currentCart.totalPrice)} تومان</p></div><p className="max-w-sm self-center text-xs leading-5 text-slate-500">API فعلی محاسبهٔ هزینهٔ ارسال یا پرداخت آنلاین ارائه نمی‌کند؛ سفارش پس از تأیید با وضعیت واقعی «در انتظار بررسی» ثبت می‌شود.</p></div>
-            <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><button type="button" onClick={() => setStep(1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold dark:border-white/10"><ArrowRight size={16} />بازگشت به نشانی</button><button type="button" disabled={!selectedAddress || update.isPending || remove.isPending} onClick={prepareFinalConfirmation} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-500 px-5 text-sm font-bold text-white disabled:opacity-50">ادامه به ثبت نهایی<ArrowLeft size={16} /></button></div>
-        </section>}
+            <aside className="h-fit space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
+                <h2 className="text-lg font-bold">خلاصه سفارش</h2>
+                {currentCart.items.length > 0 && <button type="button" disabled={clear.isPending || quantityPending || checkout.isPending} onClick={() => { if (window.confirm("همه اقلام سبد حذف شوند؟")) clear.mutate(); }} className="min-h-9 text-xs font-semibold text-rose-600 underline disabled:opacity-50">{clear.isPending ? "در حال خالی کردن..." : "خالی کردن سبد"}</button>}
+                <div className="space-y-4 text-sm">
+                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">تعداد کالا</span><span>{currentCart.totalQuantity.toLocaleString("fa-IR")}</span></div>
+                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">قیمت کالاها</span><span className="tabular-nums">{formatPrice(currentCart.totalPrice)} تومان</span></div>
+                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">هزینه ارسال</span><span className="font-medium text-emerald-700 dark:text-emerald-300">طبق backend: ۰ تومان</span></div>
+                </div>
+                <div className="border-t border-dashed border-slate-200 dark:border-white/15" />
+                <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">مبلغ فعلی سفارش</p><p className="mt-1 text-xs text-slate-500">بدون پرداخت آنلاین</p></div><p className="text-left text-base font-bold tabular-nums">{formatPrice(currentCart.totalPrice)} <span className="text-xs font-normal">تومان</span></p></div>
 
-        {step === 3 && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
-            <div><h2 className="font-bold">مرحلهٔ ۳ · تأیید و ثبت سفارش</h2><p className="mt-1 text-sm text-slate-500">با انتخاب ثبت سفارش، سفارش در backend ایجاد و وضعیت آن «در انتظار بررسی» خواهد بود.</p></div>
-            <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><p className="text-xs text-slate-500">گیرنده و نشانی نهایی</p>{selectedAddress ? <><p className="mt-2 text-sm font-semibold">{selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-sm leading-6">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}</p></> : <p className="mt-2 text-sm text-rose-600">نشانی معتبر در دسترس نیست.</p>}</div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-4 dark:bg-rose-500/[0.07]"><span className="text-sm font-semibold">مبلغ فعلی سبد</span><strong className="text-xl">{formatPrice(currentCart.totalPrice)} <span className="text-sm">تومان</span></strong></div>
-            <p className="text-xs leading-5 text-slate-500">این مرحله پرداخت نیست. سفارش ایجاد می‌شود و فقط وضعیت واقعی backend نمایش داده خواهد شد.</p>
-            {checkout.isPending && <p role="status" className="text-sm text-slate-500">در حال ثبت سفارش...</p>}
-            <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><button type="button" disabled={checkout.isPending} onClick={() => setStep(2)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold disabled:opacity-50 dark:border-white/10"><ArrowRight size={16} />بازگشت به بازبینی</button><button type="button" disabled={!selectedAddress || checkout.isPending} onClick={placeOrder} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-500 px-5 text-sm font-bold text-white disabled:opacity-50"><Check size={16} />ثبت سفارش</button></div>
-        </section>}
+                {step === 1 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]">
+                    <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">نشانی تحویل</h3><button type="button" onClick={() => setAddressModalOpen(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5"><Plus aria-hidden="true" size={14} />افزودن</button></div>
+                    {addresses.isPending ? <p role="status" className="text-xs text-slate-500">در حال دریافت نشانی‌ها...</p> : addresses.isError ? <div><p role="alert" className="text-xs text-rose-600">دریافت نشانی‌ها ناموفق بود.</p><button type="button" onClick={() => void addresses.refetch()} className="mt-1 min-h-8 text-xs underline">تلاش دوباره</button></div> : addresses.data.length === 0 ? <div className="rounded-xl border border-dashed p-3 text-xs text-slate-500"><p>برای ثبت سفارش ابتدا نشانی اضافه کنید.</p><button type="button" onClick={() => setAddressModalOpen(true)} className="mt-2 min-h-9 rounded-lg bg-primary px-3 font-semibold text-primary-foreground">ثبت نشانی</button></div> : <fieldset className="space-y-2"><legend className="sr-only">انتخاب نشانی ارسال</legend>{addresses.data.map(address => <label key={address.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-xs ${selectedAddressId === address.id ? "border-primary bg-primary/5" : "border-slate-200 dark:border-white/10"}`}><input type="radio" name="cart-address" value={address.id} checked={selectedAddressId === address.id} onChange={() => { setAddressId(address.id); setSubmitError(null); }} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0"><span className="block break-words font-semibold">{addressTitle(address)}{address.isDefault ? " · پیش‌فرض" : ""}</span><span className="mt-1 block text-slate-500">{address.receiverName} · {address.receiverPhone}</span><span className="mt-1 block break-words leading-5 text-slate-500">{address.province}، {address.city}، {address.address}</span></span></label>)}</fieldset>}
+                    <button type="button" disabled={!selectedAddress || addresses.isPending || addresses.isError || quantityPending || clear.isPending} onClick={continueToReview} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به بازبینی<ArrowLeft aria-hidden="true" size={16} /></button>
+                </div>}
+                {step === 2 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><p className="text-xs leading-5 text-slate-500">API فعلی محاسبه هزینه ارسال یا پرداخت آنلاین ارائه نمی‌کند.</p><button type="button" onClick={() => setStep(1)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold dark:border-white/10"><ArrowRight aria-hidden="true" size={15} />بازگشت و ویرایش سبد</button><button type="button" disabled={!selectedAddress || quantityPending || clear.isPending} onClick={prepareFinalConfirmation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به ثبت نهایی<ArrowLeft aria-hidden="true" size={16} /></button></div>}
+                {step === 3 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><button type="button" disabled={checkout.isPending} onClick={() => setStep(2)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold disabled:opacity-50 dark:border-white/10"><ArrowRight aria-hidden="true" size={15} />بازگشت به بازبینی</button><button type="button" disabled={!selectedAddress || checkout.isPending} onClick={placeOrder} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{checkout.isPending ? "در حال ثبت سفارش..." : <><Check aria-hidden="true" size={16} />ثبت سفارش</>}</button></div>}
+                {checkout.isError && <ErrorMessage>ثبت سفارش تأیید نشد؛ وضعیت سبد دوباره بررسی شده و در صورت باقی‌ماندن اقلام می‌توانید دوباره تلاش کنید.</ErrorMessage>}
+            </aside>
+        </div>
 
         <AddressFormDialog open={addressModalOpen} onClose={() => setAddressModalOpen(false)}>
             <AddressesView formOnly onCreated={address => { setAddressId(address.id); setAddressCreated(true); setSubmitError(null); setAddressModalOpen(false); }} />

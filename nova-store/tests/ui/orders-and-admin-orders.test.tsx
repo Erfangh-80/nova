@@ -76,6 +76,8 @@ describe("customer orders and admin order discovery presentation", () => {
         expect(markup).toContain("NOVA-20261201-ABCDEF01");
         expect(markup).toContain("md:hidden");
         expect(markup).toContain("تومان");
+        expect(markup).toContain('title="مشاهده" aria-label="مشاهده"');
+        expect(markup).not.toContain(">مشاهده</a>");
     });
 
     it("renders multiple orders with distinct actual status labels and item counts", () => {

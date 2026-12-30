@@ -141,6 +141,10 @@ describe("checkout", () => {
         expect(host?.textContent).toContain("مشتری واقعی");
         expect(host?.textContent).toContain("خیابان ثبت‌شده، پلاک ۱۲");
         expect(host?.textContent).toContain("ادامه به بازبینی");
+        const progress = host?.querySelector('ol[aria-label="مراحل ثبت سفارش"]');
+        expect(progress?.querySelectorAll("li")).toHaveLength(3);
+        expect(progress?.innerHTML).toContain("border-dashed");
+        expect(progress?.querySelector('[aria-current="step"]')?.textContent).toContain("نشانی تحویل");
         expect(host?.textContent).not.toContain("در حال ثبت سفارش");
 
         await clickButton("ادامه به بازبینی");
@@ -148,10 +152,11 @@ describe("checkout", () => {
         expect(host?.textContent).toContain("۲۵۰٬۰۰۰");
         expect(host?.textContent).toContain("نشانی تحویل");
         expect(host?.textContent).toContain("ادامه به ثبت نهایی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("بازبینی سفارش");
         expect(api.post).not.toHaveBeenCalled();
 
         await clickButton("ادامه به ثبت نهایی");
-        expect(host?.textContent).toContain("این مرحله پرداخت نیست");
+        expect(host?.textContent).toContain("این مرحله پرداخت آنلاین نیست");
         expect(host?.textContent).toContain("ثبت سفارش");
         expect(api.post).not.toHaveBeenCalled();
     });

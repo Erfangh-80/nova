@@ -12,6 +12,7 @@ import { applyApiFieldErrors, getAdminSubmissionError } from "@/features/admin/f
 import { ProductImageManager, type ProductImageDraft } from "@/features/admin/components/product-image-manager";
 import { createProductBody, saveProductImageGallery } from "@/features/admin/product-image-api";
 import { formatAdminPrice } from "@/features/admin/formatters";
+import { productPublicationColor } from "@/features/orders/status-colors";
 import { categoryFormSchema, productFormSchema, type CategoryFormValues, type ProductFormValues } from "@/features/admin/schemas";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
@@ -35,10 +36,10 @@ function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
     return <div className="flex items-start justify-between gap-3"><Feedback kind={notice.kind}>{notice.message}</Feedback><button type="button" onClick={onDismiss} aria-label="بستن پیام" className="-mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:hover:bg-white/10"><X aria-hidden="true" className="size-4" /></button></div>;
 }
 
-function StatusBadge({ status, active = true }: { status: string; active?: boolean }) {
+function StatusBadge({ status, active = true }: { status: Product["status"]; active?: boolean }) {
     const published = status === "PUBLISHED";
     const label = status === "PUBLISHED" ? "منتشرشده" : status === "DRAFT" ? "پیش‌نویس" : status;
-    return <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${published && active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-white/[0.07] dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 rounded-full ${published && active ? "bg-emerald-500" : "bg-slate-400"}`} />{active ? label : `${label} · غیرفعال`}</span>;
+    return <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${productPublicationColor(status, active)}`}><span aria-hidden="true" className={`size-1.5 rounded-full ${!active ? "bg-rose-500" : published ? "bg-emerald-500" : "bg-amber-500"}`} />{active ? label : `${label} · غیرفعال`}</span>;
 }
 
 function SelectControl({ id, invalid, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
