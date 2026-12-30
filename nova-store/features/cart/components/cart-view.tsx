@@ -142,6 +142,10 @@ export function CartView() {
             setSubmitError("برای ادامه یک نشانی معتبر انتخاب کنید.");
             return;
         }
+        if (quantityPending) {
+            setSubmitError("لطفاً تا پایان به‌روزرسانی تعداد کالاها صبر کنید.");
+            return;
+        }
         setSubmitError(null);
         setStep(2);
     }
@@ -150,6 +154,10 @@ export function CartView() {
         if (!selectedAddress) {
             setStep(1);
             setSubmitError("نشانی انتخاب‌شده دیگر در دسترس نیست؛ یک نشانی معتبر انتخاب کنید.");
+            return;
+        }
+        if (quantityPending) {
+            setSubmitError("لطفاً تا پایان به‌روزرسانی تعداد کالاها صبر کنید.");
             return;
         }
         setSubmitError(null);
@@ -217,8 +225,7 @@ export function CartView() {
                 {currentCart.items.length > 0 && <button type="button" disabled={clear.isPending || quantityPending || checkout.isPending} onClick={() => { clear.reset(); setClearDialogOpen(true); }} className="min-h-9 text-xs font-semibold text-rose-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50">خالی کردن سبد</button>}
                 <div className="space-y-4 text-sm">
                     <div className="flex items-center justify-between gap-3"><span className="text-slate-500">تعداد کالا</span><span className="inline-flex min-w-12 justify-end tabular-nums"><PersianNumberFlow value={currentCart.totalQuantity} /></span></div>
-                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">قیمت کالاها</span><span className="tabular-nums">{formatPrice(currentCart.totalPrice)} تومان</span></div>
-                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">هزینه ارسال</span><span className="font-medium text-emerald-700 dark:text-emerald-300">طبق backend: ۰ تومان</span></div>
+                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">جمع کالاها</span><span className="tabular-nums">{formatPrice(currentCart.totalPrice)} تومان</span></div>
                 </div>
                 <div className="border-t border-dashed border-slate-200 dark:border-white/15" />
                 <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">مبلغ فعلی سفارش</p><p className="mt-1 text-xs text-slate-500">بدون پرداخت آنلاین</p></div><p className="text-left text-base font-bold tabular-nums">{formatPrice(currentCart.totalPrice)} <span className="text-xs font-normal">تومان</span></p></div>
@@ -226,9 +233,9 @@ export function CartView() {
                 {step === 1 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]">
                     <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">نشانی تحویل</h3><button type="button" onClick={() => setAddressModalOpen(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5"><Plus aria-hidden="true" size={14} />افزودن</button></div>
                     {addresses.isPending ? <p role="status" className="text-xs text-slate-500">در حال دریافت نشانی‌ها...</p> : addresses.isError ? <div><p role="alert" className="text-xs text-rose-600">دریافت نشانی‌ها ناموفق بود.</p><button type="button" onClick={() => void addresses.refetch()} className="mt-1 min-h-8 text-xs underline">تلاش دوباره</button></div> : addresses.data.length === 0 ? <div className="rounded-xl border border-dashed p-3 text-xs text-slate-500"><p>برای ثبت سفارش ابتدا نشانی اضافه کنید.</p><button type="button" onClick={() => setAddressModalOpen(true)} className="mt-2 min-h-9 rounded-lg bg-primary px-3 font-semibold text-primary-foreground">ثبت نشانی</button></div> : <fieldset className="space-y-2"><legend className="sr-only">انتخاب نشانی ارسال</legend>{addresses.data.map(address => <label key={address.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-xs ${selectedAddressId === address.id ? "border-primary bg-primary/5" : "border-slate-200 dark:border-white/10"}`}><input type="radio" name="cart-address" value={address.id} checked={selectedAddressId === address.id} onChange={() => { setAddressId(address.id); setSubmitError(null); }} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0"><span className="block break-words font-semibold">{addressTitle(address)}{address.isDefault ? " · پیش‌فرض" : ""}</span><span className="mt-1 block text-slate-500">{address.receiverName} · {address.receiverPhone}</span><span className="mt-1 block break-words leading-5 text-slate-500">{address.province}، {address.city}، {address.address}</span></span></label>)}</fieldset>}
-                    <button type="button" disabled={!selectedAddress || addresses.isPending || addresses.isError || quantityPending || clear.isPending} onClick={continueToReview} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به بازبینی<ArrowLeft aria-hidden="true" size={16} /></button>
+                    <button type="button" disabled={!selectedAddress || addresses.isPending || addresses.isError || clear.isPending} onClick={continueToReview} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به بازبینی<ArrowLeft aria-hidden="true" size={16} /></button>
                 </div>}
-                {step === 2 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><p className="text-xs leading-5 text-slate-500">API فعلی محاسبه هزینه ارسال یا پرداخت آنلاین ارائه نمی‌کند.</p><button type="button" onClick={() => setStep(1)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold dark:border-white/10"><ArrowRight aria-hidden="true" size={15} />بازگشت و ویرایش سبد</button><button type="button" disabled={!selectedAddress || quantityPending || clear.isPending} onClick={prepareFinalConfirmation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به ثبت نهایی<ArrowLeft aria-hidden="true" size={16} /></button></div>}
+                {step === 2 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><p className="text-xs leading-5 text-slate-500">API فعلی محاسبه هزینه ارسال یا پرداخت آنلاین ارائه نمی‌کند.</p><button type="button" onClick={() => setStep(1)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold dark:border-white/10"><ArrowRight aria-hidden="true" size={15} />بازگشت و ویرایش سبد</button><button type="button" disabled={!selectedAddress || clear.isPending} onClick={prepareFinalConfirmation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">ادامه به ثبت نهایی<ArrowLeft aria-hidden="true" size={16} /></button></div>}
                 {step === 3 && <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.07]"><button type="button" disabled={checkout.isPending} onClick={() => setStep(2)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold disabled:opacity-50 dark:border-white/10"><ArrowRight aria-hidden="true" size={15} />بازگشت به بازبینی</button><button type="button" disabled={!selectedAddress || checkout.isPending} onClick={placeOrder} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{checkout.isPending ? "در حال ثبت سفارش..." : <><Check aria-hidden="true" size={16} />ثبت سفارش</>}</button></div>}
                 {checkout.isError && <ErrorMessage>ثبت سفارش تأیید نشد؛ وضعیت سبد دوباره بررسی شده و در صورت باقی‌ماندن اقلام می‌توانید دوباره تلاش کنید.</ErrorMessage>}
             </aside>

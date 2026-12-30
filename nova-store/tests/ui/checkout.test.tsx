@@ -10,11 +10,16 @@ import type { ApiSchemas } from "@/lib/api/types";
 const api = vi.hoisted(() => ({
     get: vi.fn<(path: string) => Promise<unknown>>(),
     post: vi.fn<(path: string, options: unknown) => Promise<unknown>>(),
+    patch: vi.fn<(path: string, options: unknown) => Promise<unknown>>(),
 }));
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock("@/lib/api/browser", () => ({ getBrowserApiClient: () => api }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
+vi.mock("@/features/products/components/persian-number-flow", async () => {
+    const React = await vi.importActual<typeof import("react")>("react");
+    return { PersianNumberFlow: ({ value }: { value: number }) => React.createElement("span", { "data-flow-value": value }, value.toLocaleString("fa-IR")) };
+});
 
 import { CartView } from "@/features/cart/components/cart-view";
 import { OrderConfirmationView } from "@/features/cart/components/order-confirmation-view";
@@ -101,7 +106,7 @@ async function mount(view: React.ReactNode, expectedText = "ادامه به با
 }
 
 async function clickButton(label: string) {
-    const button = [...(host?.querySelectorAll("button") ?? [])].find(item => item.textContent?.includes(label));
+    const button = [...(host?.querySelectorAll("button") ?? [])].find(item => item.getAttribute("aria-label")?.includes(label) || item.textContent?.includes(label));
     expect(button).toBeDefined();
     await act(async () => {
         button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -122,6 +127,7 @@ function configureApi() {
 beforeEach(() => {
     api.get.mockReset();
     api.post.mockReset();
+    api.patch.mockReset();
     navigation.push.mockReset();
     configureApi();
 });
@@ -141,6 +147,10 @@ describe("checkout", () => {
         expect(host?.textContent).toContain("مشتری واقعی");
         expect(host?.textContent).toContain("خیابان ثبت‌شده، پلاک ۱۲");
         expect(host?.textContent).toContain("ادامه به بازبینی");
+        expect(host?.textContent).toContain("جمع کالاها");
+        expect(host?.textContent).not.toContain("طبق backend");
+        expect(host?.textContent).not.toContain("ارسال رایگان");
+        expect(host?.textContent).not.toContain("هزینه ارسال");
         const progress = host?.querySelector('ol[aria-label="مراحل ثبت سفارش"]');
         expect(progress?.querySelectorAll("li")).toHaveLength(3);
         expect(progress?.innerHTML).toContain("border-dashed");
@@ -159,6 +169,108 @@ describe("checkout", () => {
         expect(host?.textContent).toContain("این مرحله پرداخت آنلاین نیست");
         expect(host?.textContent).toContain("ثبت سفارش");
         expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it("keeps the review button DOM node stable during quantity updates and blocks review until fresh cart data is cached", async () => {
+        let resolvePatch: ((value: unknown) => void) | undefined;
+        api.patch.mockReturnValue(new Promise(resolve => { resolvePatch = resolve; }));
+        await mount(<CartView />);
+
+        const reviewButton = [...(host?.querySelectorAll("button") ?? [])].find(button => button.textContent?.includes("ادامه به بازبینی")) as HTMLButtonElement | undefined;
+        expect(reviewButton).toBeDefined();
+        const originalClassName = reviewButton?.className;
+        expect(reviewButton?.disabled).toBe(false);
+
+        await clickButton("کاهش تعداد محصول واقعی سبد");
+        expect(api.patch).toHaveBeenCalledWith(`/cart/items/${productId}`, { body: { quantity: 1 } });
+        await waitForText("در حال به‌روزرسانی تعداد محصول واقعی سبد");
+        expect([...(host?.querySelectorAll("button") ?? [])]).toContain(reviewButton);
+        expect(reviewButton?.disabled).toBe(false);
+        expect(reviewButton?.className).toBe(originalClassName);
+
+        await clickButton("ادامه به بازبینی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("نشانی تحویل");
+        expect(host?.textContent).toContain("لطفاً تا پایان به‌روزرسانی تعداد کالاها صبر کنید.");
+        expect(api.post).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolvePatch?.({ data: { data: { ...cart, items: [{ ...cart.items[0]!, quantity: 1, lineTotal: "125000.00" }], totalQuantity: 1, totalPrice: "125000.00" } } });
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        for (let attempt = 0; attempt < 30 && host?.textContent?.includes("در حال به‌روزرسانی تعداد محصول واقعی سبد"); attempt += 1) await settle();
+        expect(host?.textContent).not.toContain("در حال به‌روزرسانی تعداد محصول واقعی سبد");
+        expect([...(host?.querySelectorAll("button") ?? [])]).toContain(reviewButton);
+        expect(reviewButton?.className).toBe(originalClassName);
+        await clickButton("ادامه به بازبینی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("بازبینی سفارش");
+        expect(host?.textContent).toContain("۱");
+    });
+
+    it("blocks final review while a quantity mutation is pending, then uses the updated cache", async () => {
+        let resolvePatch: ((value: unknown) => void) | undefined;
+        api.patch.mockReturnValue(new Promise(resolve => { resolvePatch = resolve; }));
+        await mount(<CartView />);
+        await clickButton("ادامه به بازبینی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("بازبینی سفارش");
+
+        const continueButton = [...(host?.querySelectorAll("button") ?? [])].find(button => button.textContent?.includes("ادامه به ثبت نهایی"));
+        const initialClassName = continueButton?.className;
+        await clickButton("افزایش تعداد محصول واقعی سبد");
+        await waitForText("در حال به‌روزرسانی تعداد محصول واقعی سبد");
+        expect(continueButton?.disabled).toBe(false);
+        expect(continueButton?.className).toBe(initialClassName);
+        await clickButton("ادامه به ثبت نهایی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("بازبینی سفارش");
+        expect(host?.textContent).toContain("لطفاً تا پایان به‌روزرسانی تعداد کالاها صبر کنید.");
+        expect(api.post).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolvePatch?.({ data: { data: { ...cart, items: [{ ...cart.items[0]!, quantity: 3, lineTotal: "375000.00" }], totalQuantity: 3, totalPrice: "375000.00" } } });
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        for (let attempt = 0; attempt < 30 && host?.textContent?.includes("در حال به‌روزرسانی تعداد محصول واقعی سبد"); attempt += 1) await settle();
+        await clickButton("ادامه به ثبت نهایی");
+        expect(host?.querySelector('ol[aria-label="مراحل ثبت سفارش"] [aria-current="step"]')?.textContent).toContain("ثبت سفارش");
+        expect(host?.textContent).toContain("۳");
+    });
+
+    it("keeps first and second cart rows in the API order without remounting them after a quantity cache update", async () => {
+        const secondProductId = "99999999-9999-4999-8999-999999999999";
+        const secondItem: ApiSchemas["CartItem"] = {
+            ...cart.items[0]!,
+            id: "88888888-8888-4888-8888-888888888888",
+            productId: secondProductId,
+            quantity: 1,
+            lineTotal: "125000.00",
+            product: { ...cart.items[0]!.product, id: secondProductId, name: "محصول دوم" },
+        };
+        let orderedCart: Cart = { ...cart, items: [cart.items[0]!, secondItem], totalQuantity: 3 };
+        api.get.mockImplementation(async (path: string) => {
+            if (path === "/cart") return { data: { data: orderedCart } };
+            if (path === "/users/me/addresses") return { data: { data: [address] } };
+            if (path === "/orders") return { data: { data: [] } };
+            throw new Error(`Unexpected test request: ${path}`);
+        });
+        api.patch.mockImplementation(async (_path, options) => {
+            const body = options as { body: { quantity: number } };
+            orderedCart = {
+                ...orderedCart,
+                items: [{ ...orderedCart.items[0]!, quantity: body.body.quantity }, orderedCart.items[1]!],
+                totalQuantity: body.body.quantity + orderedCart.items[1]!.quantity,
+            };
+            return { data: { data: orderedCart } };
+        });
+        await mount(<CartView />);
+
+        const initialRows = [...(host?.querySelectorAll("article") ?? [])];
+        expect(initialRows).toHaveLength(2);
+        const rowIds = () => [...(host?.querySelectorAll("article") ?? [])].map(row => row.querySelector("a")?.getAttribute("href"));
+        expect(rowIds()).toEqual([`/products/${productId}`, `/products/${secondProductId}`]);
+
+        await clickButton("افزایش تعداد محصول واقعی سبد");
+        await waitForText("۴");
+        expect(rowIds()).toEqual([`/products/${productId}`, `/products/${secondProductId}`]);
+        expect([...(host?.querySelectorAll("article") ?? [])]).toEqual(initialRows);
     });
 
     it("sends only one order request during duplicate clicks and navigates using the real created order id", async () => {

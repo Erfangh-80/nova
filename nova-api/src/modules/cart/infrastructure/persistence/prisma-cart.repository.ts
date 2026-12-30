@@ -76,6 +76,7 @@ const mapCart = (record: CartRecord | null): CartEntity => {
 
 const cartInclude = {
     items: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         include: {
             product: {
                 select: {

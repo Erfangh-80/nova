@@ -190,12 +190,12 @@ describe("shared product cart quantity controls", () => {
         expect(detailAddButton?.classList.contains("invisible")).toBe(true);
         const detailIncreaseButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزایش تعداد محصول کنترل تعداد"]');
         expect(detailIncreaseButton?.disabled).toBe(false);
-        for (const label of ["افزایش تعداد محصول کنترل تعداد", "کاهش تعداد محصول کنترل تعداد"]) {
-            const control = host?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-            expect(control?.className).not.toContain("border-border");
-            expect(control?.className).toContain("focus-visible:ring-2");
-        }
+        const removeAtOne = host?.querySelector<HTMLButtonElement>('button[aria-label="حذف محصول کنترل تعداد از سبد خرید"]');
+        expect(removeAtOne?.title).toBe("حذف از سبد خرید");
+        expect(removeAtOne?.querySelector("svg")).not.toBeNull();
+        expect(host?.querySelector('button[aria-label="کاهش تعداد محصول کنترل تعداد"]')).toBeNull();
         expect(host?.textContent).toContain("در سبد");
+        expect(host?.textContent).not.toContain("حذف از سبد");
 
         const cartIncreaseButtons = [...(host?.querySelectorAll('button[aria-label="افزایش تعداد محصول کنترل تعداد"]') ?? [])];
         const cartIncreaseButton = cartIncreaseButtons.at(-1);
@@ -207,6 +207,8 @@ describe("shared product cart quantity controls", () => {
         await waitForQuantity("۲", 4);
         expect(api.patch).toHaveBeenCalledWith(`/cart/items/${productId}`, { body: { quantity: 2 } });
         expect(quantityNodes().map(node => node.textContent)).toEqual(["۲", "۲", "۲", "۲"]);
+        expect(host?.querySelector('button[aria-label="کاهش تعداد محصول کنترل تعداد"]')).not.toBeNull();
+        expect(host?.querySelector('button[aria-label="حذف محصول کنترل تعداد از سبد خرید"]')).toBeNull();
     });
 
     it("keeps the quantity control width and NumberFlow node stable across a digit-count change", async () => {
@@ -241,7 +243,7 @@ describe("shared product cart quantity controls", () => {
         await waitForQuantity("۱", 2);
     });
 
-    it("respects stock, prevents a rapid duplicate request, and decrements to zero back to add", async () => {
+    it("respects stock, prevents duplicate requests, shows minus above one, and removes at one with DELETE", async () => {
         await mount();
         await clickButton("افزودن به سبد خرید");
         await waitForQuantity("۱", 2);
@@ -257,11 +259,19 @@ describe("shared product cart quantity controls", () => {
         const plusAtLimit = [...(host?.querySelectorAll('button[aria-label="افزایش تعداد محصول کنترل تعداد"]') ?? [])][0];
         expect(plusAtLimit?.hasAttribute("disabled")).toBe(true);
 
+        expect(host?.querySelector('button[aria-label="کاهش تعداد محصول کنترل تعداد"]')).not.toBeNull();
         await clickButton("کاهش تعداد محصول کنترل تعداد");
+        await waitForQuantity("۱", 2);
         expect(quantityNodes().map(node => node.textContent)).toEqual(["۱", "۱"]);
-        await clickButton("کاهش تعداد محصول کنترل تعداد");
+        expect(host?.querySelector('button[aria-label="کاهش تعداد محصول کنترل تعداد"]')).toBeNull();
+        const removeButtons = [...(host?.querySelectorAll<HTMLButtonElement>('button[aria-label="حذف محصول کنترل تعداد از سبد خرید"]') ?? [])];
+        expect(removeButtons).toHaveLength(2);
+        expect(removeButtons.every(button => button.title === "حذف از سبد خرید")).toBe(true);
+        await clickButton("حذف محصول کنترل تعداد از سبد خرید");
         await waitForButtonCount("افزودن به سبد خرید", 2);
         expect(api.delete).toHaveBeenCalledWith(`/cart/items/${productId}`);
+        expect(api.patch).toHaveBeenCalledTimes(2);
+        expect(api.patch.mock.calls.every(([, options]) => requestQuantity(options) > 0)).toBe(true);
         await waitForQuantity("۰", 2);
         expect(quantityNodes()).toHaveLength(2);
         const restoredAddButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزودن محصول کنترل تعداد به سبد خرید"]');
