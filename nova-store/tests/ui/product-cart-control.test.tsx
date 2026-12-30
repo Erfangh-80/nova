@@ -16,6 +16,10 @@ const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("@/lib/api/browser", () => ({ getBrowserApiClient: () => api }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
 vi.mock("@/features/account/components/addresses/address-location-picker", () => ({ AddressLocationPicker: () => null }));
+vi.mock("@number-flow/react", async () => {
+    const React = await vi.importActual<typeof import("react")>("react");
+    return { default: ({ value }: { value: number }) => React.createElement("span", null, value.toLocaleString("fa-IR")) };
+});
 
 import { ProductCartControl } from "@/features/products/components/product-cart-control";
 import { CartView } from "@/features/cart/components/cart-view";
@@ -163,6 +167,12 @@ describe("shared product cart quantity controls", () => {
         expect(api.post).toHaveBeenCalledTimes(1);
         expect(api.post).toHaveBeenCalledWith("/cart/items", { body: { productId, quantity: 1 } });
         expect(quantityNodes().slice(0, 2).map(node => node.textContent)).toEqual(["۱", "۱"]);
+        expect(quantityNodes().slice(0, 2).every(node => node instanceof HTMLElement && node.style.width === "3ch")).toBe(true);
+        for (const label of ["افزایش تعداد محصول کنترل تعداد", "کاهش تعداد محصول کنترل تعداد"]) {
+            const control = host?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+            expect(control?.className).not.toContain("border-border");
+            expect(control?.className).toContain("focus-visible:ring-2");
+        }
         expect(host?.textContent).toContain("در سبد");
 
         const cartIncreaseButtons = [...(host?.querySelectorAll('button[aria-label="افزایش تعداد محصول کنترل تعداد"]') ?? [])];

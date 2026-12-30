@@ -3,6 +3,7 @@ import { ArrowLeft, Search, ShoppingCart } from "lucide-react";
 
 import { CategoryNavigation } from "@/components/layout/category-navigation";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { CartLink } from "@/components/layout/cart-link";
 import { AuthNavLink } from "@/features/auth/components/auth-nav-link";
 import { getAllPublicCategories } from "@/lib/api/server/catalog";
 import type { ApiSchemas } from "@/lib/api/types";
@@ -62,14 +63,7 @@ export async function SiteHeader() {
                 <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
                     <div className="hidden lg:block"><ThemeToggle /></div>
                     <AuthNavLink compact />
-                    <Link
-                        href="/cart"
-                        aria-label="سبد خرید"
-                        className="inline-flex size-11 items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:w-auto sm:px-3"
-                    >
-                        <ShoppingCart aria-hidden="true" className="size-[18px] shrink-0" />
-                        <span className="hidden text-sm font-semibold sm:inline">سبد خرید</span>
-                    </Link>
+                    <CartLink />
                 </div>
             </div>
 

@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-
 import { ProductImageView } from "./product-image-view";
+import { ProductCardCartActions } from "./product-card-cart-actions";
 import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { formatPrice } from "@/features/products/utils/format-price";
 import { ProductFavoriteButton } from "@/features/products/components/product-favorite-button";
-import { ProductCartControl } from "@/features/products/components/product-cart-control";
 import { productAvailabilityColor } from "@/features/orders/status-colors";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -76,15 +74,7 @@ export function ProductCard({
                     </span>
                 </p>
 
-                <ProductCartControl productId={product.id} productName={product.name} stock={product.stock} isActive={product.isActive && product.status === "PUBLISHED"} className="mt-3" />
-
-                <Link
-                    href={productHref}
-                    className="mt-3 flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 sm:text-sm"
-                >
-                    مشاهده محصول
-                    <ArrowLeft className="size-4" />
-                </Link>
+                <ProductCardCartActions productId={product.id} productName={product.name} stock={product.stock} isActive={product.isActive && product.status === "PUBLISHED"} />
             </div>
         </article>
     );
