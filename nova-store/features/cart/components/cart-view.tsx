@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, MapPin, Plus, ShoppingBag } from "lucide-react";
-import NumberFlow from "@number-flow/react";
+import { PersianNumberFlow } from "@/features/products/components/persian-number-flow";
 import { AdminDialog } from "@/features/admin/components/admin-dialog";
 import { getBrowserApiClient } from "@/lib/api/browser";
 import type { ApiSchemas } from "@/lib/api/types";
@@ -181,7 +181,7 @@ export function CartView() {
 
     return <div className="mx-auto max-w-6xl space-y-5">
         <header className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold">سبد خرید</h1><p className="mt-1 text-sm text-slate-500">اقلام انتخابی و ثبت سفارش</p></div><p className="text-sm text-slate-500"><span className="inline-flex min-w-12 justify-center tabular-nums"><NumberFlow value={currentCart.totalQuantity} locales="fa-IR" format={{ useGrouping: false }} transformTiming={{ duration: 180, easing: "ease-out" }} animated respectMotionPreference /></span> عدد کالا</p></div>
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold">سبد خرید</h1><p className="mt-1 text-sm text-slate-500">اقلام انتخابی و ثبت سفارش</p></div><p className="text-sm text-slate-500"><span className="inline-flex min-w-12 justify-center tabular-nums"><PersianNumberFlow value={currentCart.totalQuantity} /></span> عدد کالا</p></div>
             <div className="mt-6"><StepIndicator current={step} /></div>
         </header>
 
@@ -205,7 +205,7 @@ export function CartView() {
                 </> : <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
                     <div><h2 className="font-bold">مرحلهٔ ۳ · تأیید و ثبت سفارش</h2><p className="mt-1 text-sm text-slate-500">نشانی و مبلغ را بررسی کنید و سپس صریحاً سفارش را ثبت کنید.</p></div>
                     {selectedAddress ? <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><p className="text-xs text-slate-500">گیرنده و نشانی نهایی</p><p className="mt-2 text-sm font-semibold">{selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-sm leading-6">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}، پلاک {selectedAddress.plaque || "—"}، واحد {selectedAddress.unit || "—"}</p><p className="mt-1 text-xs text-slate-500">کد پستی: {selectedAddress.postalCode}</p></div> : <ErrorMessage>نشانی معتبر در دسترس نیست.</ErrorMessage>}
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/[0.07] dark:border-white/10">{currentCart.items.map(item => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-3 text-sm"><span className="min-w-0 break-words">{item.product.name} × <span className="inline-flex min-w-[3ch] justify-center tabular-nums"><NumberFlow value={item.quantity} locales="fa-IR" format={{ useGrouping: false }} transformTiming={{ duration: 180, easing: "ease-out" }} animated respectMotionPreference /></span></span><strong className="shrink-0 tabular-nums">{formatPrice(item.lineTotal)} تومان</strong></div>)}</div>
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/[0.07] dark:border-white/10">{currentCart.items.map(item => <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-3 text-sm"><span className="min-w-0 break-words">{item.product.name} × <span className="inline-flex min-w-[3ch] justify-center tabular-nums"><PersianNumberFlow value={item.quantity} /></span></span><strong className="shrink-0 tabular-nums">{formatPrice(item.lineTotal)} تومان</strong></div>)}</div>
                     <p className="text-xs leading-5 text-slate-500">این مرحله پرداخت آنلاین نیست. سفارش واقعی در سامانه ایجاد می‌شود و وضعیت backend نمایش داده خواهد شد.</p>
                     {checkout.isPending && <p role="status" className="text-sm text-slate-500">در حال ثبت سفارش...</p>}
                 </section>}
@@ -216,7 +216,7 @@ export function CartView() {
                 <h2 className="text-lg font-bold">خلاصه سفارش</h2>
                 {currentCart.items.length > 0 && <button type="button" disabled={clear.isPending || quantityPending || checkout.isPending} onClick={() => { clear.reset(); setClearDialogOpen(true); }} className="min-h-9 text-xs font-semibold text-rose-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50">خالی کردن سبد</button>}
                 <div className="space-y-4 text-sm">
-                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">تعداد کالا</span><span className="inline-flex min-w-12 justify-end tabular-nums"><NumberFlow value={currentCart.totalQuantity} locales="fa-IR" format={{ useGrouping: false }} transformTiming={{ duration: 180, easing: "ease-out" }} animated respectMotionPreference /></span></div>
+                    <div className="flex items-center justify-between gap-3"><span className="text-slate-500">تعداد کالا</span><span className="inline-flex min-w-12 justify-end tabular-nums"><PersianNumberFlow value={currentCart.totalQuantity} /></span></div>
                     <div className="flex items-center justify-between gap-3"><span className="text-slate-500">قیمت کالاها</span><span className="tabular-nums">{formatPrice(currentCart.totalPrice)} تومان</span></div>
                     <div className="flex items-center justify-between gap-3"><span className="text-slate-500">هزینه ارسال</span><span className="font-medium text-emerald-700 dark:text-emerald-300">طبق backend: ۰ تومان</span></div>
                 </div>
