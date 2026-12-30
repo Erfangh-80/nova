@@ -114,6 +114,8 @@ describe("customer account UX", () => {
         expect(markup).toContain("افزودن به سبد");
         expect(markup).toContain("md:hidden");
         expect(markup).toContain("موجود");
+        expect(markup).toContain('title="مشاهده" aria-label="مشاهده"');
+        expect(markup).toContain("lucide-eye");
     });
 
     it("shows availability and cart actions from real product fields for multiple items", () => {

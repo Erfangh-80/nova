@@ -5,6 +5,8 @@ import { ProductImageView } from "./product-image-view";
 import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { formatPrice } from "@/features/products/utils/format-price";
 import { ProductFavoriteButton } from "@/features/products/components/product-favorite-button";
+import { ProductCartControl } from "@/features/products/components/product-cart-control";
+import { productAvailabilityColor } from "@/features/orders/status-colors";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -21,6 +23,7 @@ export function ProductCard({
     const productHref = `/products/${encodeURIComponent(product.id)}`;
     const isSlider = variant === "slider";
     const primaryImage = primaryProductImage(product.images);
+    const available = product.stock > 0 && product.isActive && product.status === "PUBLISHED";
 
     return (
         <article
@@ -49,8 +52,8 @@ export function ProductCard({
                             {categoryName}
                         </span>
                     ) : <span />}
-                    <span className={`rounded-full px-2 py-1 text-[11px] ${product.stock > 0 ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
-                        {product.stock > 0 ? "موجود" : "ناموجود"}
+                    <span className={`rounded-full border px-2 py-1 text-[11px] ${available ? productAvailabilityColor.available : productAvailabilityColor.unavailable}`}>
+                        {product.stock > 0 && product.isActive && product.status === "PUBLISHED" ? "موجود" : "ناموجود"}
                     </span>
                 </div>
 
@@ -73,9 +76,11 @@ export function ProductCard({
                     </span>
                 </p>
 
+                <ProductCartControl productId={product.id} productName={product.name} stock={product.stock} isActive={product.isActive && product.status === "PUBLISHED"} className="mt-3" />
+
                 <Link
                     href={productHref}
-                    className="mt-4 flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 sm:text-sm"
+                    className="mt-3 flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 sm:text-sm"
                 >
                     مشاهده محصول
                     <ArrowLeft className="size-4" />
