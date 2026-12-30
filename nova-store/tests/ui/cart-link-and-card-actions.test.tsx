@@ -53,6 +53,7 @@ async function waitForText(text: string) {
 
 async function mount() {
     host = document.createElement("div");
+    host.dir = "rtl";
     document.body.append(host);
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     root = createRoot(host);
@@ -120,6 +121,11 @@ describe("navbar cart badge and minimal product-card actions", () => {
 
         const productLink = host?.querySelector<HTMLAnchorElement>(`a[href="/products/${productId}"]`);
         expect(productLink?.getAttribute("aria-label")).toBe("مشاهدهٔ محصول کارت");
+        expect(productLink?.title).toBe("مشاهدهٔ محصول کارت");
+        const actionRow = productLink?.parentElement;
+        expect(actionRow?.className).toContain("justify-end");
+        const actionChildren = actionRow ? [...actionRow.children] : [];
+        expect(actionChildren.slice(0, 2).map(child => child.tagName)).toEqual(["A", "BUTTON"]);
         const plusButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزودن محصول کارت به سبد خرید"]');
         expect(plusButton).toBeDefined();
         expect(plusButton?.textContent).toBe("");

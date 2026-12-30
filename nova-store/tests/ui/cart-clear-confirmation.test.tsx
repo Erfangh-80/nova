@@ -15,9 +15,9 @@ const api = vi.hoisted(() => ({
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("@/lib/api/browser", () => ({ getBrowserApiClient: () => api }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
-vi.mock("@number-flow/react", async () => {
+vi.mock("@/features/products/components/persian-number-flow", async () => {
     const React = await vi.importActual<typeof import("react")>("react");
-    return { default: ({ value }: { value: number }) => React.createElement("span", null, value.toLocaleString("fa-IR")) };
+    return { PersianNumberFlow: ({ value }: { value: number }) => React.createElement("span", { "data-flow-value": value }, value.toLocaleString("fa-IR")) };
 });
 
 import { CartView } from "@/features/cart/components/cart-view";

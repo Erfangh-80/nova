@@ -16,12 +16,16 @@ const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("@/lib/api/browser", () => ({ getBrowserApiClient: () => api }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
 vi.mock("@/features/account/components/addresses/address-location-picker", () => ({ AddressLocationPicker: () => null }));
-vi.mock("@number-flow/react", async () => {
+vi.mock("@/features/account/hooks/use-favorites", () => ({
+    useFavorites: () => ({ data: [], isLoading: false, mutation: { isPending: false, isError: false }, toggle: vi.fn() }),
+}));
+vi.mock("@/features/products/components/persian-number-flow", async () => {
     const React = await vi.importActual<typeof import("react")>("react");
-    return { default: ({ value }: { value: number }) => React.createElement("span", null, value.toLocaleString("fa-IR")) };
+    return { PersianNumberFlow: ({ value }: { value: number }) => React.createElement("span", { "data-flow-value": value }, value.toLocaleString("fa-IR")) };
 });
 
 import { ProductCartControl } from "@/features/products/components/product-cart-control";
+import { ProductActions } from "@/features/products/components/product-actions";
 import { CartView } from "@/features/cart/components/cart-view";
 
 const productId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -31,6 +35,15 @@ const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 type Cart = ApiSchemas["Cart"];
 let currentCart: Cart;
 const product: ApiSchemas["CartProduct"] = { id: productId, name: "محصول کنترل تعداد", slug: "quantity-product", price: "1000", stock: 2, images: [] };
+const detailProduct: ApiSchemas["Product"] = {
+    ...product,
+    status: "PUBLISHED",
+    isActive: true,
+    categoryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    description: null,
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
+};
 
 function cartWith(quantity: number): Cart {
     const items: ApiSchemas["CartItem"][] = quantity > 0 ? [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", productId, quantity, unitPrice: "1000", lineTotal: `${quantity * 1000}.00`, product }] : [];
@@ -80,14 +93,15 @@ async function waitForText(text: string) {
     expect(host?.textContent).toContain(text);
 }
 
-async function mount(withCartView = false) {
+async function mount(withCartView = false, controlStock = product.stock, withDetailActions = false) {
     host = document.createElement("div");
     document.body.append(host);
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     root = createRoot(host);
     await act(async () => root!.render(<QueryClientProvider client={queryClient!}>
-        <ProductCartControl productId={productId} productName={product.name} stock={product.stock} isActive />
-        <ProductCartControl productId={productId} productName={product.name} stock={product.stock} isActive />
+        {withDetailActions && <ProductActions product={detailProduct} />}
+        <ProductCartControl productId={productId} productName={product.name} stock={controlStock} isActive />
+        <ProductCartControl productId={productId} productName={product.name} stock={controlStock} isActive />
         {withCartView && <CartView />}
     </QueryClientProvider>));
     await waitForText("افزودن به سبد خرید");
@@ -161,13 +175,21 @@ afterEach(async () => {
 
 describe("shared product cart quantity controls", () => {
     it("adds the product, immediately shows its actual cart quantity in all product surfaces, and synchronizes from cart changes", async () => {
-        await mount(true);
+        await mount(true, product.stock, true);
+        const detailQuantityNode = quantityNodes()[0];
+        expect(detailQuantityNode?.textContent).toBe("۰");
         await clickButton("افزودن به سبد خرید");
-        await waitForQuantity("۱", 2);
+        await waitForQuantity("۱", 4);
+        expect(quantityNodes()[0]).toBe(detailQuantityNode);
         expect(api.post).toHaveBeenCalledTimes(1);
         expect(api.post).toHaveBeenCalledWith("/cart/items", { body: { productId, quantity: 1 } });
         expect(quantityNodes().slice(0, 2).map(node => node.textContent)).toEqual(["۱", "۱"]);
         expect(quantityNodes().slice(0, 2).every(node => node instanceof HTMLElement && node.style.width === "3ch")).toBe(true);
+        const detailAddButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزودن محصول کنترل تعداد به سبد خرید"]');
+        expect(detailAddButton?.disabled).toBe(true);
+        expect(detailAddButton?.classList.contains("invisible")).toBe(true);
+        const detailIncreaseButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزایش تعداد محصول کنترل تعداد"]');
+        expect(detailIncreaseButton?.disabled).toBe(false);
         for (const label of ["افزایش تعداد محصول کنترل تعداد", "کاهش تعداد محصول کنترل تعداد"]) {
             const control = host?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
             expect(control?.className).not.toContain("border-border");
@@ -182,9 +204,25 @@ describe("shared product cart quantity controls", () => {
             cartIncreaseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
             await new Promise(resolve => setTimeout(resolve, 0));
         });
-        await waitForQuantity("۲", 3);
+        await waitForQuantity("۲", 4);
         expect(api.patch).toHaveBeenCalledWith(`/cart/items/${productId}`, { body: { quantity: 2 } });
-        expect(quantityNodes().slice(0, 2).map(node => node.textContent)).toEqual(["۲", "۲"]);
+        expect(quantityNodes().map(node => node.textContent)).toEqual(["۲", "۲", "۲", "۲"]);
+    });
+
+    it("keeps the quantity control width and NumberFlow node stable across a digit-count change", async () => {
+        currentCart = cartWith(9);
+        await mount(false, 100);
+        await waitForQuantity("۹", 2);
+        const flowNode = quantityNodes()[0];
+        const initialWidth = flowNode instanceof HTMLElement ? flowNode.style.width : undefined;
+        expect(initialWidth).toBe("3ch");
+
+        await clickButton("افزایش تعداد محصول کنترل تعداد");
+        await waitForQuantity("۱۰", 2);
+        expect(quantityNodes()[0]).toBe(flowNode);
+        expect(quantityNodes().map(node => node.textContent)).toEqual(["۱۰", "۱۰"]);
+        expect(quantityNodes().every(node => node instanceof HTMLElement && node.style.width === initialWidth)).toBe(true);
+        expect(api.patch).toHaveBeenCalledWith(`/cart/items/${productId}`, { body: { quantity: 10 } });
     });
 
     it("shows API failure feedback and allows a later successful retry", async () => {
@@ -224,6 +262,10 @@ describe("shared product cart quantity controls", () => {
         await clickButton("کاهش تعداد محصول کنترل تعداد");
         await waitForButtonCount("افزودن به سبد خرید", 2);
         expect(api.delete).toHaveBeenCalledWith(`/cart/items/${productId}`);
-        expect(host?.querySelectorAll('[aria-live="polite"][aria-atomic="true"]').length).toBe(0);
+        await waitForQuantity("۰", 2);
+        expect(quantityNodes()).toHaveLength(2);
+        const restoredAddButton = host?.querySelector<HTMLButtonElement>('button[aria-label="افزودن محصول کنترل تعداد به سبد خرید"]');
+        expect(restoredAddButton?.disabled).toBe(false);
+        expect(restoredAddButton?.classList.contains("visible")).toBe(true);
     });
 });
