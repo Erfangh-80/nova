@@ -28,8 +28,7 @@ export function ProductCartControl({ productId, productName, stock, isActive, cl
             >
                 <button type="button" disabled={disabled || !cart.canIncrease || !quantityVisible} aria-label={`افزایش تعداد ${productName}`} title="افزایش تعداد" className={controlClass} onClick={() => cart.setQuantity(cart.quantity + 1)}><Plus aria-hidden="true" size={17} /></button>
                 <span aria-live="polite" aria-atomic="true" className="inline-flex shrink-0 justify-center text-center text-sm font-bold tabular-nums" style={{ width: quantityWidth }}><PersianNumberFlow value={cart.quantity} /></span>
-                <button type="button" disabled={disabled || !quantityVisible} aria-label={`کاهش تعداد ${productName}`} title="کاهش تعداد" className={controlClass} onClick={() => cart.setQuantity(cart.quantity - 1)}><Minus aria-hidden="true" size={17} /></button>
-                {showRemove && <button type="button" disabled={disabled || !quantityVisible} aria-label={`حذف ${productName} از سبد`} title="حذف محصول" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive disabled:opacity-50" onClick={() => cart.setQuantity(0)}><Trash2 aria-hidden="true" size={16} /></button>}
+                <button type="button" disabled={disabled || !quantityVisible} aria-label={cart.quantity === 1 ? `حذف ${productName} از سبد خرید` : `کاهش تعداد ${productName}`} title={cart.quantity === 1 ? "حذف از سبد خرید" : "کاهش تعداد"} className={controlClass} onClick={() => cart.setQuantity(cart.quantity === 1 ? 0 : cart.quantity - 1)}>{cart.quantity === 1 ? <Trash2 aria-hidden="true" size={16} /> : <Minus aria-hidden="true" size={17} />}</button>
                 <span className="shrink-0 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">در سبد</span>
             </div>
             <button

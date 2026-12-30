@@ -212,6 +212,48 @@ describe("Cart API Integration", () => {
             });
         });
 
+        it("preserves first-added item order across POST, GET, PATCH, and DELETE responses", async () => {
+            const firstResponse = await request(app)
+                .post("/cart/items")
+                .set(auth(userOneToken))
+                .send({ productId, quantity: 1 })
+                .expect(201);
+            const firstItemId = firstResponse.body.data.items[0].id;
+            await prisma.cartItem.update({
+                where: { id: firstItemId },
+                data: { createdAt: new Date("2020-01-01T00:00:00.000Z") },
+            });
+
+            const secondResponse = await request(app)
+                .post("/cart/items")
+                .set(auth(userOneToken))
+                .send({ productId: lowStockProductId, quantity: 1 })
+                .expect(201);
+
+            const secondItemId = secondResponse.body.data.items[1].id;
+            const expectedOrder = [firstItemId, secondItemId];
+            expect(secondResponse.body.data.items.map((item: { id: string }) => item.id)).toEqual(expectedOrder);
+
+            const patched = await request(app)
+                .patch(`/cart/items/${productId}`)
+                .set(auth(userOneToken))
+                .send({ quantity: 2 })
+                .expect(200);
+            expect(patched.body.data.items.map((item: { id: string }) => item.id)).toEqual(expectedOrder);
+
+            const fetched = await request(app)
+                .get("/cart")
+                .set(auth(userOneToken))
+                .expect(200);
+            expect(fetched.body.data.items.map((item: { id: string }) => item.id)).toEqual(expectedOrder);
+
+            const removed = await request(app)
+                .delete(`/cart/items/${productId}`)
+                .set(auth(userOneToken))
+                .expect(200);
+            expect(removed.body.data.items.map((item: { id: string }) => item.id)).toEqual([secondItemId]);
+        });
+
         it("should return cart items and calculated totals", async () => {
             await request(app)
                 .post("/cart/items")
