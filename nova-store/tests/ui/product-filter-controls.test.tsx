@@ -215,6 +215,57 @@ describe("product filter controls", () => {
         expect(routerPush).toHaveBeenLastCalledWith("/products?minPrice=450000&maxPrice=450000&sort=price_desc");
     });
 
+    it("keeps repeated slider movement exact in both directions, applies integer URL values, then clears and reapplies", async () => {
+        const minInput = host.querySelector<HTMLInputElement>("#product-price-min-desktop");
+        const maxInput = host.querySelector<HTMLInputElement>("#product-price-max-desktop");
+        const minSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداقل قیمت"]');
+        const maxSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداکثر قیمت"]');
+
+        await setInputValue(minInput!, "۱۲۵۰۰۰");
+        await setInputValue(maxInput!, "۴۷۵۰۰۰");
+        for (const value of ["200001", "349999", "150001", "400000", "123456"]) {
+            await setInputValue(minSlider!, value);
+            expect(minSlider?.value).toBe(value);
+            expect(minSlider?.min).toBe("100000");
+            expect(minSlider?.max).toBe("500000");
+            expect(maxSlider?.min).toBe("100000");
+            expect(maxSlider?.max).toBe("500000");
+            expect(minInput?.value).toBe(BigInt(value).toLocaleString("fa-IR"));
+            expect(minInput?.value).not.toMatch(/[.٫]/);
+        }
+        for (const value of ["450000", "499999", "300000", "475000", "234567"]) {
+            await setInputValue(maxSlider!, value);
+            expect(maxSlider?.value).toBe(value);
+            expect(maxInput?.value).toBe(BigInt(value).toLocaleString("fa-IR"));
+            expect(maxInput?.value).not.toMatch(/[.٫]/);
+        }
+
+        await setInputValue(minSlider!, "400000");
+        expect(minSlider?.value).toBe("234567");
+        expect(minInput?.value).toBe("۲۳۴٬۵۶۷");
+        await setInputValue(maxSlider!, "100000");
+        expect(maxSlider?.value).toBe("234567");
+        expect(maxInput?.value).toBe("۲۳۴٬۵۶۷");
+        await setInputValue(minSlider!, "123456");
+        expect(minInput?.value).toBe("۱۲۳٬۴۵۶");
+
+        await act(async () => {
+            host.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        });
+        expect(routerPush).toHaveBeenLastCalledWith("/products?minPrice=123456&maxPrice=234567&sort=price_desc");
+
+        const clearButton = [...host.querySelectorAll<HTMLButtonElement>("button")]
+            .find((button) => button.textContent?.includes("پاک‌کردن"));
+        await act(async () => clearButton?.click());
+        expect(routerPush).toHaveBeenLastCalledWith("/products?sort=price_desc");
+        await setInputValue(minInput!, "۱۸۰۰۰۰");
+        await setInputValue(maxInput!, "۴۸۰۰۰۰");
+        await act(async () => {
+            host.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        });
+        expect(routerPush).toHaveBeenLastCalledWith("/products?minPrice=180000&maxPrice=480000&sort=price_desc");
+    });
+
     it("rounds decimal API/input prices to integer Toman and clears stale slider values and URL filters", async () => {
         const minInput = host.querySelector<HTMLInputElement>("#product-price-min-desktop");
         const maxInput = host.querySelector<HTMLInputElement>("#product-price-max-desktop");
@@ -242,6 +293,8 @@ describe("product filter controls", () => {
         expect(maxInput?.value).toBe("");
         expect(minSlider?.disabled).toBe(true);
         expect(maxSlider?.disabled).toBe(true);
+        expect(minSlider?.min).toBe("100000");
+        expect(maxSlider?.max).toBe("500000");
         expect(routerPush).toHaveBeenLastCalledWith("/products?sort=price_desc");
     });
 });

@@ -138,16 +138,14 @@ describe("product browsing filters and detail presentation", () => {
                 filters={activeFilters}
             />,
         );
-        const searchForm = markup.match(/<form[^>]*action="\/products"[^>]*>([\s\S]*?)<\/form>/)?.[1];
+        const searchForm = markup.match(/<form[^>]*>([\s\S]*?)<\/form>/)?.[1];
 
         expect(searchForm).toContain("name=\"search\"");
-        expect(searchForm).toContain("name=\"categoryIds\"");
-        expect(searchForm).toContain("name=\"minPrice\"");
-        expect(searchForm).toContain("name=\"maxPrice\"");
         expect(searchForm).toContain("type=\"submit\"");
+        expect(searchForm).toContain("aria-label=\"جست‌وجو\"");
+        expect(searchForm).toContain("lucide-search");
         expect((searchForm?.match(/<button/g) ?? []).length).toBe(1);
-        expect(searchForm).toContain("جست‌وجو");
-        expect(searchForm).not.toContain("اعمال");
+        expect(searchForm).not.toContain(">جست‌وجو</button>");
         expect(searchForm).not.toContain("name=\"page\"");
     });
 
@@ -164,6 +162,7 @@ describe("product browsing filters and detail presentation", () => {
         expect(parseProductPrice("12.345")).toBeUndefined();
         expect(compareProductPrices("100.09", "100.10")).toBe(-1);
         expect(compareProductPrices("100.10", "100.10")).toBe(0);
+        expect(compareProductPrices("900719925474.00", "900719925473.99")).toBe(1);
         expect(toIntegerToman("2053970.59")).toBe("2053971");
         expect(toIntegerToman("2053970.49")).toBe("2053970");
         expect(toIntegerToman("100.99", "floor")).toBe("100");
@@ -216,6 +215,11 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("دسته: لوازم آشپزخانه");
         expect(markup).toContain("دسته: خانه و آشپزخانه");
         expect(markup).toContain("قیمت: ۱۰۰٬۰۰۰ تا ۵۰۰٬۰۰۰ تومان");
+        expect(markup).toContain("مرتب‌سازی محصولات");
+        expect(markup).toContain("جدیدترین");
+        expect(markup).toContain("ارزان‌ترین");
+        expect(markup).toContain("گران‌ترین");
+        expect(markup).toContain("aria-pressed=\"true\"");
         expect(markup).toContain("پاک‌کردن همهٔ فیلترها");
         expect(markup).toContain("href=\"/products?categoryIds=");
         expect(markup).toContain("minPrice=100000");

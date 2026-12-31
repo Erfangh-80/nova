@@ -70,7 +70,7 @@ export function getProductPriceBounds(prices: readonly string[]): ProductPriceBo
 export function compareProductPrices(first: string, second: string): number {
     const parts = (value: string) => {
         const [whole = "0", fraction = ""] = value.split(".");
-        return [Number(whole), Number((fraction + "00").slice(0, 2))] as const;
+        return [BigInt(whole), BigInt((fraction + "00").slice(0, 2))] as const;
     };
     const [firstWhole, firstFraction] = parts(first);
     const [secondWhole, secondFraction] = parts(second);
