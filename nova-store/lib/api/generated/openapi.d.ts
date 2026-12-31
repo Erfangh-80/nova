@@ -439,6 +439,29 @@ export interface paths {
         patch: operations["updateProduct"];
         trace?: never;
     };
+    "/products/slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Exact stored product slug. Product slugs are lowercased during create/update. */
+                slug: components["parameters"]["ProductSlugPathParam"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a published product by slug
+         * @description Public lookup by the exact stored product slug. Returns 404 PRODUCT_NOT_FOUND when the product does not exist or is not PUBLISHED and active. The response uses the same ProductResponse schema as GET /products/{id}. The existing ID endpoint remains available for compatibility.
+         */
+        get: operations["getProductBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{productId}/images": {
         parameters: {
             query?: never;
@@ -1744,6 +1767,8 @@ export interface components {
         ProductMaxPriceParam: string;
         /** @description Return minimum and maximum prices for the matching category/search result set, ignoring minPrice and maxPrice filters. Defaults to false. */
         ProductIncludePriceBoundsParam: boolean;
+        /** @description Exact stored product slug. Product slugs are lowercased during create/update. */
+        ProductSlugPathParam: string;
         /** @description Optional product publication status filter. Omit to include drafts and published products. */
         ProductStatusFilterParam: components["schemas"]["ProductStatus"];
         /** @description Optional active-state filter. Omit to include active and inactive products. */
@@ -2862,6 +2887,39 @@ export interface operations {
             };
             /** @description Product slug already exists (SLUG_ALREADY_EXISTS). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOnlyErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getProductBySlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Exact stored product slug. Product slugs are lowercased during create/update. */
+                slug: components["parameters"]["ProductSlugPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product found and publicly visible. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            /** @description Product not found or not publicly visible (PRODUCT_NOT_FOUND). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

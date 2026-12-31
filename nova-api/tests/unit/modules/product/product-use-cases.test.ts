@@ -8,6 +8,7 @@ import type {
 
 import { createProduct } from "../../../../src/modules/products/application/use-cases/create-product.js";
 import { getProduct } from "../../../../src/modules/products/application/use-cases/get-product.js";
+import { getProductBySlug } from "../../../../src/modules/products/application/use-cases/get-product-by-slug.js";
 import { listProducts } from "../../../../src/modules/products/application/use-cases/list-products.js";
 import { updateProduct } from "../../../../src/modules/products/application/use-cases/update-product.js";
 import { deleteProduct } from "../../../../src/modules/products/application/use-cases/delete-product.js";
@@ -31,6 +32,7 @@ function setup() {
     const repository: ProductRepository = {
         create: vi.fn(),
         findById: vi.fn(),
+        findBySlug: vi.fn(),
         list: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
@@ -174,6 +176,29 @@ describe("GetProduct", () => {
         await expect(
             getProduct(repository)("missing"),
         ).resolves.toEqual({
+            success: false,
+            reason: "PRODUCT_NOT_FOUND",
+        });
+    });
+});
+
+describe("GetProductBySlug", () => {
+    it("returns a product by slug", async () => {
+        const { repository } = setup();
+        vi.mocked(repository.findBySlug).mockResolvedValue(product);
+
+        await expect(getProductBySlug(repository)(product.slug)).resolves.toEqual({
+            success: true,
+            product,
+        });
+        expect(repository.findBySlug).toHaveBeenCalledWith(product.slug);
+    });
+
+    it("returns PRODUCT_NOT_FOUND for an unknown slug", async () => {
+        const { repository } = setup();
+        vi.mocked(repository.findBySlug).mockResolvedValue(null);
+
+        await expect(getProductBySlug(repository)("missing-product")).resolves.toEqual({
             success: false,
             reason: "PRODUCT_NOT_FOUND",
         });

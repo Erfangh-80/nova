@@ -59,7 +59,7 @@ async function mount() {
     root = createRoot(host);
     await act(async () => root!.render(<QueryClientProvider client={queryClient!}>
         <CartLink />
-        <ProductCardCartActions productId={productId} productName={product.name} stock={product.stock} isActive />
+        <ProductCardCartActions productId={productId} productSlug={product.slug} productName={product.name} stock={product.stock} isActive />
     </QueryClientProvider>));
     for (let attempt = 0; attempt < 30; attempt += 1) {
         const linkLabel = host.querySelector('a[href="/cart"]')?.getAttribute("aria-label");
@@ -119,7 +119,7 @@ describe("navbar cart badge and minimal product-card actions", () => {
         expect(cartLink?.getAttribute("aria-label")).toBe("سبد خرید، ۰ کالا");
         expect(cartLink?.querySelector("span")).toBeNull();
 
-        const productLink = host?.querySelector<HTMLAnchorElement>(`a[href="/products/${productId}"]`);
+        const productLink = host?.querySelector<HTMLAnchorElement>(`a[href="/products/${product.slug}"]`);
         expect(productLink?.getAttribute("aria-label")).toBe("مشاهدهٔ محصول کارت");
         expect(productLink?.title).toBe("مشاهدهٔ محصول کارت");
         const actionRow = productLink?.parentElement;

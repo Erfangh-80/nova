@@ -478,6 +478,17 @@ parameters:
     schema:
       type: string
 
+  ProductSlugPathParam:
+    name: slug
+    in: path
+    required: true
+    description: Exact stored product slug. Product slugs are lowercased during create/update.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 180
+      pattern: '^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$'
+
   AddressIdPathParam:
     name: addressId
     in: path

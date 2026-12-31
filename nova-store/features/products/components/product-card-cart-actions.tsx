@@ -3,32 +3,36 @@
 import Link from "next/link";
 import { Check, Eye, LoaderCircle, Plus } from "lucide-react";
 import { useProductCartQuantity } from "@/features/cart/use-product-cart-quantity";
+import { productDetailHref } from "@/features/products/utils/product-detail-url";
 
 export function ProductCardCartActions({
     productId,
+    productSlug,
     productName,
     stock,
     isActive,
 }: {
     productId: string;
+    productSlug?: string;
     productName: string;
     stock: number;
     isActive: boolean;
 }) {
     const cart = useProductCartQuantity(productId, stock);
     const available = isActive && stock > 0;
+    const productHref = productDetailHref(productSlug);
     const disabled = !available || cart.isLoading || cart.isCartError || cart.isPending || !cart.canIncrease;
     const label = `افزودن ${productName} به سبد خرید`;
 
     return <div className="mt-3 flex min-h-11 items-center justify-end gap-2">
-        <Link
-            href={`/products/${encodeURIComponent(productId)}`}
+        {productHref ? <Link
+            href={productHref}
             aria-label={`مشاهدهٔ ${productName}`}
             title={`مشاهدهٔ ${productName}`}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
             <Eye aria-hidden="true" className="size-[18px]" />
-        </Link>
+        </Link> : null}
         <button
             type="button"
             disabled={disabled}

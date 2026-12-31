@@ -117,7 +117,23 @@ export async function getPublicCategory(categoryId: string) {
     return response.data.data;
 }
 
-/** Product detail cache is keyed by the API's product ID and revalidated every 90 seconds. */
+/** Product detail cache is keyed by slug; catalog mutations expire the shared product tag. */
+export async function getPublicProductBySlug(slug: string) {
+    "use cache";
+    cacheLife({
+        stale: PUBLIC_CATALOG_CACHE_POLICY.productDetails.staleSeconds,
+        revalidate: PUBLIC_CATALOG_CACHE_POLICY.productDetails.revalidateSeconds,
+        expire: PUBLIC_CATALOG_CACHE_POLICY.productDetails.expireSeconds,
+    });
+    cacheTag(catalogTags.products, `catalog:product-slug:${slug}`);
+
+    const response = await getNovaApiClient().get<ApiSchemas["ProductResponse"]>(
+        `/products/slug/${encodeURIComponent(slug)}`,
+    );
+    return response.data.data;
+}
+
+/** Retained for internal compatibility and legacy customer URLs; admin mutations remain ID-based. */
 export async function getPublicProduct(productId: string) {
     "use cache";
     cacheLife({

@@ -8,6 +8,7 @@ import { PATCH as adminStatusRoute } from "@/app/api/admin/orders/[orderId]/stat
 import { GET as adminProductsRoute } from "@/app/api/admin/products/route";
 import { POST as productCreateRoute } from "@/app/api/products/route";
 import { PATCH as productRoutePatch, DELETE as productRouteDelete } from "@/app/api/products/[id]/route";
+import { GET as productBySlugRoute } from "@/app/api/products/slug/[slug]/route";
 import { GET as productMediaRoute } from "@/app/api/media/products/[imageId]/route";
 import { PATCH as productImageRoute, DELETE as productImageDeleteRoute } from "@/app/api/products/[id]/images/[imageId]/route";
 import { PUT as productImageReplaceRoute } from "@/app/api/products/[id]/images/[imageId]/file/route";
@@ -121,6 +122,23 @@ describe("documented API BFF integrations", () => {
         expect(response.status).toBe(201);
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it("proxies public product detail reads using the explicit slug endpoint", async () => {
+        process.env.NOVA_API_URL = "https://api.test";
+        const slug = "wireless-headphones";
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+            expect(String(input)).toBe(`https://api.test/products/slug/${slug}`);
+            return Response.json({ data: { id: "product-id", slug } });
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        const response = await productBySlugRoute(
+            new Request(`https://store.test/api/products/slug/${slug}`),
+            { params: Promise.resolve({ slug }) },
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ data: { id: "product-id", slug } });
+        expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it("immediately expires public catalog entries for a published, active product creation", async () => {

@@ -11,6 +11,7 @@ import { primaryProductImage } from "@/features/products/utils/product-image-url
 import { useFavorites } from "@/features/account/hooks/use-favorites";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { productDetailHref } from "@/features/products/utils/product-detail-url";
 import { statusTextColor } from "@/features/orders/status-colors";
 
 const actionClass = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-wait disabled:opacity-50";
@@ -93,25 +94,25 @@ export function WishlistView() {
                                 {favorites.data.map(favorite => {
                                     const product = favorite.product;
                                     const stock = availability(product);
-                                    const productHref = `/products/${encodeURIComponent(product.slug)}`;
+                                    const productHref = productDetailHref(product.slug);
                                     return (
                                         <tr key={favorite.id} className="align-middle">
                                             <td className="px-4 py-3">
-                                                <Link href={productHref} aria-label={`مشاهده ${product.name}`} className="relative block size-16 overflow-hidden rounded-xl bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:bg-white/[0.035]">
+                                                {productHref ? <Link href={productHref} aria-label={`مشاهده ${product.name}`} className="relative block size-16 overflow-hidden rounded-xl bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:bg-white/[0.035]">
                                                     <ProductImageView image={primaryProductImage(product.images)} productName={product.name} sizes="64px" />
-                                                </Link>
+                                                </Link> : <span className="relative block size-16 overflow-hidden rounded-xl bg-slate-50 dark:bg-white/[0.035]"><ProductImageView image={primaryProductImage(product.images)} productName={product.name} sizes="64px" /></span>}
                                             </td>
                                             <th scope="row" className="px-4 py-3 text-right font-semibold">
-                                                <Link href={productHref} className="block break-words leading-6 hover:text-rose-600">{product.name}</Link>
+                                                {productHref ? <Link href={productHref} className="block break-words leading-6 hover:text-rose-600">{product.name}</Link> : <span className="block break-words leading-6">{product.name}</span>}
                                                 <span className="mt-1 block text-xs font-normal text-slate-500">افزوده‌شده: {formatAddedDate(favorite.createdAt)}</span>
                                             </th>
                                             <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatPrice(product.price)} تومان</td>
                                             <td className={`px-4 py-3 text-xs font-semibold ${stock.className}`}>{stock.label}</td>
                                             <td className="px-4 py-3">
                                                 <div className="flex flex-wrap items-center gap-1">
-                                                    <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}>
+                                                    {productHref ? <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}>
                                                         <Eye aria-hidden="true" size={16} />
-                                                    </Link>
+                                                    </Link> : null}
                                                     {stock.available && <button type="button" disabled={addCart.isPending} onClick={() => addCart.mutate(product.id)} className={`${actionClass} bg-rose-500 text-white hover:bg-rose-600`}>
                                                         <ShoppingBag aria-hidden="true" size={15} />{addCart.isPending && addCart.variables === product.id ? "در حال افزودن..." : "افزودن به سبد"}
                                                     </button>}
@@ -131,19 +132,19 @@ export function WishlistView() {
                         {favorites.data.map(favorite => {
                             const product = favorite.product;
                             const stock = availability(product);
-                            const productHref = `/products/${encodeURIComponent(product.slug)}`;
+                            const productHref = productDetailHref(product.slug);
                             return (
                                 <article key={favorite.id} className="flex min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#171923]">
-                                    <Link href={productHref} aria-label={`مشاهده ${product.name}`} className="relative size-[68px] shrink-0 overflow-hidden rounded-lg bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:bg-white/[0.035]">
+                                    {productHref ? <Link href={productHref} aria-label={`مشاهده ${product.name}`} className="relative size-[68px] shrink-0 overflow-hidden rounded-lg bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:bg-white/[0.035]">
                                         <ProductImageView image={primaryProductImage(product.images)} productName={product.name} sizes="68px" />
-                                    </Link>
+                                    </Link> : <span className="relative size-[68px] shrink-0 overflow-hidden rounded-lg bg-slate-50 dark:bg-white/[0.035]"><ProductImageView image={primaryProductImage(product.images)} productName={product.name} sizes="68px" /></span>}
                                     <div className="min-w-0 flex-1">
-                                        <Link href={productHref} className="block break-words text-sm font-semibold leading-5 hover:text-rose-600">{product.name}</Link>
+                                        {productHref ? <Link href={productHref} className="block break-words text-sm font-semibold leading-5 hover:text-rose-600">{product.name}</Link> : <span className="block break-words text-sm font-semibold leading-5">{product.name}</span>}
                                         <p className="mt-1 text-[11px] text-slate-500">افزوده‌شده: {formatAddedDate(favorite.createdAt)}</p>
                                         <p className="mt-1 break-words text-xs text-slate-500">{formatPrice(product.price)} تومان</p>
                                         <p className={`mt-1 text-xs font-medium ${stock.className}`}>{stock.label}</p>
                                         <div className="mt-2 flex flex-wrap gap-1">
-                                            <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}><Eye aria-hidden="true" size={16} /></Link>
+                                            {productHref ? <Link href={productHref} title="مشاهده" aria-label="مشاهده" className={`${actionClass} size-10 min-w-10 p-0 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5`}><Eye aria-hidden="true" size={16} /></Link> : null}
                                             {stock.available && <button type="button" disabled={addCart.isPending} onClick={() => addCart.mutate(product.id)} className={`${actionClass} px-2 bg-rose-500 text-white hover:bg-rose-600`}><ShoppingBag aria-hidden="true" size={14} />افزودن</button>}
                                             <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(product.id)} aria-label={`حذف ${product.name} از علاقه‌مندی‌ها`} className={`${actionClass} px-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10`}><Trash2 aria-hidden="true" size={14} />حذف</button>
                                         </div>

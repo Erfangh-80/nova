@@ -124,7 +124,8 @@ describe("redesigned homepage, navigation, and footer", () => {
         expect(home).toContain("محصولات بیشتر در کاتالوگ");
         expect((home.match(/aria-roledescription="carousel"/g) ?? []).length).toBe(3);
         expect(home).toContain("۱٬۲۵۰٬۰۰۰٫۲۵");
-        expect(home).toContain(`/products/${product.id}`);
+        expect(home).toContain(`/products/${product.slug}`);
+        expect(home).not.toContain(`/products/${product.id}`);
         expect(home).toContain(`/products?categoryId=${category.id}`);
         expect(home).not.toContain("پرفروش‌ترین");
         expect(home).not.toContain("٪ تخفیف");

@@ -5,6 +5,7 @@ import { primaryProductImage } from "@/features/products/utils/product-image-url
 import { formatPrice } from "@/features/products/utils/format-price";
 import { ProductFavoriteButton } from "@/features/products/components/product-favorite-button";
 import { productAvailabilityColor } from "@/features/orders/status-colors";
+import { productDetailHref } from "@/features/products/utils/product-detail-url";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -18,7 +19,7 @@ export function ProductCard({
     categoryName?: string;
     variant?: "grid" | "slider";
 }) {
-    const productHref = `/products/${encodeURIComponent(product.id)}`;
+    const productHref = productDetailHref(product.slug);
     const isSlider = variant === "slider";
     const primaryImage = primaryProductImage(product.images);
     const available = product.stock > 0 && product.isActive && product.status === "PUBLISHED";
@@ -33,13 +34,13 @@ export function ProductCard({
             }`}
         >
             <div className="relative aspect-square overflow-hidden bg-muted/20">
-                <Link
+                {productHref ? <Link
                     href={productHref}
                     aria-label={`مشاهده ${product.name}`}
                     className="absolute inset-0 block"
                 >
                     <ProductImageView image={primaryImage} productName={product.name} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 25vw" />
-                </Link>
+                </Link> : <div className="absolute inset-0"><ProductImageView image={primaryImage} productName={product.name} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 25vw" /></div>}
                 <ProductFavoriteButton productId={product.id} productName={product.name} />
             </div>
 
@@ -55,11 +56,11 @@ export function ProductCard({
                     </span>
                 </div>
 
-                <Link href={productHref}>
+                {productHref ? <Link href={productHref}>
                     <h2 className="mt-3 line-clamp-2 min-h-12 text-sm font-semibold leading-6 transition hover:text-primary">
                         {product.name}
                     </h2>
-                </Link>
+                </Link> : <h2 className="mt-3 line-clamp-2 min-h-12 text-sm font-semibold leading-6">{product.name}</h2>}
 
                 {!isSlider && product.description ? (
                     <p className="mt-2 line-clamp-2 min-h-10 text-[11px] leading-5 text-muted-foreground">
@@ -74,7 +75,7 @@ export function ProductCard({
                     </span>
                 </p>
 
-                <ProductCardCartActions productId={product.id} productName={product.name} stock={product.stock} isActive={product.isActive && product.status === "PUBLISHED"} />
+                <ProductCardCartActions productId={product.id} productSlug={product.slug} productName={product.name} stock={product.stock} isActive={product.isActive && product.status === "PUBLISHED"} />
             </div>
         </article>
     );

@@ -9,6 +9,7 @@ import { createPrismaProductRepository } from "../../infrastructure/persistence/
 
 import { createProduct } from "../../application/use-cases/create-product.js";
 import { getProduct } from "../../application/use-cases/get-product.js";
+import { getProductBySlug } from "../../application/use-cases/get-product-by-slug.js";
 import { listProducts } from "../../application/use-cases/list-products.js";
 import { updateProduct } from "../../application/use-cases/update-product.js";
 import { deleteProduct } from "../../application/use-cases/delete-product.js";
@@ -23,6 +24,7 @@ const repository = createPrismaProductRepository(prisma);
 const controller = createProductController(
     createProduct(repository),
     getProduct(repository),
+    getProductBySlug(repository),
     listProducts(repository),
     updateProduct(repository),
     deleteProduct(repository),
@@ -30,6 +32,7 @@ const controller = createProductController(
 
 // Public routes
 router.get("/", controller.list);
+router.get("/slug/:slug", controller.getBySlug);
 router.get("/:id", controller.get);
 
 // Admin-only mutations

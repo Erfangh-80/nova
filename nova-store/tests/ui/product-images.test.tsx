@@ -36,6 +36,8 @@ describe("storefront product image rendering", () => {
     it("renders the primary server image in product cards with descriptive alt text", () => {
         const markup = renderToStaticMarkup(<QueryProvider><ProductCard product={product} /></QueryProvider>);
         expect(markup).toContain("نمای جلو");
+        expect(markup).toContain('href="/products/real-camera"');
+        expect(markup).not.toContain(`href="/products/${product.id}"`);
         expect(markup).toContain('src="/api/media/products/cccccccc-cccc-4ccc-8ccc-cccccccccccc"');
         expect(markup).not.toContain("/_next/image");
         expect(markup).not.toContain("تصویر این محصول در فروشگاه موجود نیست");
@@ -51,6 +53,12 @@ describe("storefront product image rendering", () => {
         await act(async () => thumbnail.dispatchEvent(new MouseEvent("click", { bubbles: true })));
         expect(host!.querySelector("img")?.getAttribute("alt")).toBe("نمای کناری");
         expect(thumbnail.getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("does not create a detail link when a product has no valid slug", () => {
+        const markup = renderToStaticMarkup(<QueryProvider><ProductCard product={{ ...product, slug: "invalid slug" }} /></QueryProvider>);
+        expect(markup).not.toContain('href="/products/');
+        expect(markup).toContain(product.name);
     });
 
     it("uses the existing accessible fallback only when no product image exists", () => {

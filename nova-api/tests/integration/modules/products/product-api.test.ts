@@ -484,6 +484,29 @@ describe("Products API", () => {
         expect((await request(app).get(`/products/${id}`)).status).toBe(404);
     });
 
+    it("looks up published active products by slug while preserving the ID endpoint", async () => {
+        const created = await createProduct({ slug: `slug-lookup-${randomUUID()}` });
+        expect(created.status).toBe(201);
+        const { id, slug } = created.body.data as { id: string; slug: string };
+
+        const bySlug = await request(app).get(`/products/slug/${encodeURIComponent(slug)}`);
+        expect(bySlug.status).toBe(200);
+        expect(bySlug.body).toEqual({ data: created.body.data });
+
+        const byId = await request(app).get(`/products/${id}`);
+        expect(byId.status).toBe(200);
+        expect(byId.body.data.id).toBe(id);
+
+        const missing = await request(app).get("/products/slug/not-a-real-product");
+        expect(missing.status).toBe(404);
+        expect(missing.body.error.code).toBe("PRODUCT_NOT_FOUND");
+
+        const draft = await createProduct({ slug: `slug-draft-${randomUUID()}`, status: "DRAFT" });
+        const inactive = await createProduct({ slug: `slug-inactive-${randomUUID()}`, isActive: false });
+        expect((await request(app).get(`/products/slug/${draft.body.data.slug}`)).status).toBe(404);
+        expect((await request(app).get(`/products/slug/${inactive.body.data.slug}`)).status).toBe(404);
+    });
+
     // Product validation
 
     it("validates create payload", async () => {

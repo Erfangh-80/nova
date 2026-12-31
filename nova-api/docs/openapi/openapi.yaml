@@ -82,6 +82,8 @@ paths:
     $ref: "./paths/products.yaml#/products"
   /products/{id}:
     $ref: "./paths/products.yaml#/productById"
+  /products/slug/{slug}:
+    $ref: "./paths/products.yaml#/productBySlug"
   /products/{productId}/images:
     $ref: "./paths/product-images.yaml#/productImages"
   /products/{productId}/images/{imageId}:
