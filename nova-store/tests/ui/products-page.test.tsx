@@ -88,6 +88,11 @@ describe("product listing server page", () => {
         expect(markup).toContain("aria-label=\"فیلترهای فعال\"");
         expect(markup).toContain("min=\"50000\"");
         expect(markup).toContain("max=\"9000000\"");
+        const minimumHandle = markup.match(/<input aria-label="دستگیره حداقل قیمت"[^>]*>/)?.[0];
+        expect(minimumHandle).toBeDefined();
+        expect(minimumHandle).toContain("disabled");
+        expect(markup).toContain("value=\"۱۰۰٬۰۰۰\"");
+        expect(markup).toContain("value=\"۲۰۰٬۰۰۰\"");
     });
 
     it("restores repeated category and price filters from a shareable URL without duplicates", async () => {
@@ -128,5 +133,6 @@ describe("product listing server page", () => {
         expect(mocks.getProductListing).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest", includePriceBounds: true });
         expect(markup).not.toContain("aria-label=\"فیلترهای فعال\"");
         expect(markup).not.toContain("x".repeat(101));
+        expect(markup).toContain("aria-disabled=\"true\"");
     });
 });

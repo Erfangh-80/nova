@@ -9,10 +9,10 @@ import type { ApiSchemas } from "@/lib/api/types";
 import type { ProductListFilters, ProductPriceBounds } from "@/features/products/types/product-list-filters";
 import {
     buildProductListHref,
-    compareProductPrices,
+    formatIntegerToman,
     getActiveProductFilterCount,
     normalizePriceInput,
-    parseProductPrice,
+    toIntegerToman,
 } from "@/features/products/utils/product-list-query";
 
 type Category = ApiSchemas["Category"];
@@ -24,38 +24,12 @@ type Props = {
     priceBounds?: ProductPriceBounds;
 };
 
-function orderedCategories(categories: Category[]): Category[] {
-    const roots = categories.filter((category) => !category.parentId);
-    const ordered = roots.flatMap((root) => [
-        root,
-        ...categories.filter((category) => category.parentId === root.id),
-    ]);
-    const included = new Set(ordered.map((category) => category.id));
-
-    return [
-        ...ordered,
-        ...categories.filter((category) => !included.has(category.id)),
-    ];
-}
-
-function toPersianDigits(value: string): string {
-    return value.replace(/[0-9]/g, (digit) =>
-        String.fromCharCode(digit.charCodeAt(0) + 1728),
-    );
-}
-
 function formatPriceInput(value: string): string {
-    const normalized = normalizePriceInput(value);
-    if (!normalized) return "";
-    const [whole, fraction] = normalized.split(".");
-    const formattedWhole = Number(whole).toLocaleString("fa-IR");
-    return fraction === undefined
-        ? formattedWhole
-        : `${formattedWhole}٫${toPersianDigits(fraction)}`;
+    return formatIntegerToman(value);
 }
 
-function sliderPrice(value: number): string {
-    return value.toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+function sliderPrice(value: string): string {
+    return /^\d+$/.test(value) ? BigInt(value).toString() : "";
 }
 
 function PriceRangeFilter({
@@ -70,66 +44,112 @@ function PriceRangeFilter({
     onNavigate?: () => void;
 }) {
     const router = useRouter();
-    const [minValue, setMinValue] = useState(filters.minPrice ?? "");
-    const [maxValue, setMaxValue] = useState(filters.maxPrice ?? "");
-    const [editingField, setEditingField] = useState<"min" | "max" | null>(null);
+    const [priceState, setPriceState] = useState(() => ({
+        sourceMin: filters.minPrice,
+        sourceMax: filters.maxPrice,
+        minValue: filters.minPrice ? toIntegerToman(filters.minPrice) ?? "" : "",
+        maxValue: filters.maxPrice ? toIntegerToman(filters.maxPrice) ?? "" : "",
+        minEntered: false,
+        maxEntered: false,
+    }));
     const [expanded, setExpanded] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const candidates = [priceBounds?.min, priceBounds?.max, filters.minPrice, filters.maxPrice, minValue, maxValue]
-        .filter((value): value is string => Boolean(value && parseProductPrice(value)));
-    const domainMin = candidates.length
-        ? Math.min(...candidates.map(Number))
-        : undefined;
-    const domainMax = candidates.length
-        ? Math.max(...candidates.map(Number))
-        : undefined;
-    const parsedMin = parseProductPrice(minValue);
-    const parsedMax = parseProductPrice(maxValue);
-    const activeMin = parsedMin ? Number(parsedMin) : domainMin;
-    const activeMax = parsedMax ? Number(parsedMax) : domainMax;
-    const hasSliderRange = domainMin !== undefined && domainMax !== undefined && domainMax > domainMin;
-    const minPercent = hasSliderRange && activeMin !== undefined
-        ? ((activeMin - domainMin) / (domainMax - domainMin)) * 100
+    if (priceState.sourceMin !== filters.minPrice || priceState.sourceMax !== filters.maxPrice) {
+        const nextFilterMin = filters.minPrice ? toIntegerToman(filters.minPrice) ?? "" : "";
+        const nextFilterMax = filters.maxPrice ? toIntegerToman(filters.maxPrice) ?? "" : "";
+        setPriceState((current) => {
+            const minStillMatchesDraft = current.minEntered && current.minValue === nextFilterMin;
+            const maxStillMatchesDraft = current.maxEntered && current.maxValue === nextFilterMax;
+            return {
+                ...current,
+                sourceMin: filters.minPrice,
+                sourceMax: filters.maxPrice,
+                minValue: minStillMatchesDraft ? current.minValue : nextFilterMin,
+                maxValue: maxStillMatchesDraft ? current.maxValue : nextFilterMax,
+                minEntered: minStillMatchesDraft,
+                maxEntered: maxStillMatchesDraft,
+            };
+        });
+    }
+    const { minValue, maxValue, minEntered, maxEntered } = priceState;
+
+    const candidates = [
+        priceBounds?.min ? toIntegerToman(priceBounds.min, "floor") : undefined,
+        priceBounds?.max ? toIntegerToman(priceBounds.max, "ceil") : undefined,
+        filters.minPrice ? toIntegerToman(filters.minPrice) : undefined,
+        filters.maxPrice ? toIntegerToman(filters.maxPrice) : undefined,
+        minValue,
+        maxValue,
+    ].filter((value): value is string => value !== undefined && value !== "");
+    const domainMin = candidates.length ? Math.min(...candidates.map(Number)) : undefined;
+    const domainMax = candidates.length ? Math.max(...candidates.map(Number)) : undefined;
+    const activeMin = minValue ? Number(minValue) : domainMin;
+    const activeMax = maxValue ? Number(maxValue) : domainMax;
+    const hasSliderScale = domainMin !== undefined && domainMax !== undefined;
+    const hasValidRange = Boolean(minEntered && maxEntered && minValue && maxValue && BigInt(minValue) <= BigInt(maxValue));
+    const sliderEnabled = hasValidRange && domainMin !== undefined && domainMax !== undefined && domainMax > domainMin;
+    const minPercent = sliderEnabled && activeMin !== undefined
+        ? ((activeMin - domainMin!) / (domainMax! - domainMin!)) * 100
         : 0;
-    const maxPercent = hasSliderRange && activeMax !== undefined
-        ? ((activeMax - domainMin) / (domainMax - domainMin)) * 100
+    const maxPercent = sliderEnabled && activeMax !== undefined
+        ? ((activeMax - domainMin!) / (domainMax! - domainMin!)) * 100
         : 100;
 
     function updateMin(value: string) {
-        const next = normalizePriceInput(value);
-        setMinValue(next);
-        setError(null);
-        const nextMin = parseProductPrice(next);
-        const currentMax = parseProductPrice(maxValue);
-        if (nextMin && currentMax && compareProductPrices(nextMin, currentMax) > 0) {
-            setMaxValue(nextMin);
+        const normalized = normalizePriceInput(value);
+        if (!normalized) {
+            setPriceState((current) => ({ ...current, minValue: "", minEntered: false }));
+            setError(null);
+            if (!maxValue && (filters.minPrice !== undefined || filters.maxPrice !== undefined)) {
+                router.push(buildProductListHref(filters, { minPrice: null, maxPrice: null, page: 1 }));
+            }
+            return;
         }
+        const next = toIntegerToman(normalized);
+        if (next === undefined) {
+            setError("قیمت باید عددی حداکثر ۱۲ رقم باشد؛ اعشار به نزدیک‌ترین تومان گرد می‌شود.");
+            return;
+        }
+        setPriceState((current) => ({
+            ...current,
+            minValue: next,
+            minEntered: true,
+            ...(maxValue && BigInt(next) > BigInt(maxValue) ? { maxValue: next } : {}),
+        }));
+        setError(null);
     }
 
     function updateMax(value: string) {
-        const next = normalizePriceInput(value);
-        setMaxValue(next);
-        setError(null);
-        const nextMax = parseProductPrice(next);
-        const currentMin = parseProductPrice(minValue);
-        if (nextMax && currentMin && compareProductPrices(nextMax, currentMin) < 0) {
-            setMinValue(nextMax);
+        const normalized = normalizePriceInput(value);
+        if (!normalized) {
+            setPriceState((current) => ({ ...current, maxValue: "", maxEntered: false }));
+            setError(null);
+            if (!minValue && (filters.minPrice !== undefined || filters.maxPrice !== undefined)) {
+                router.push(buildProductListHref(filters, { minPrice: null, maxPrice: null, page: 1 }));
+            }
+            return;
         }
+        const next = toIntegerToman(normalized);
+        if (next === undefined) {
+            setError("قیمت باید عددی حداکثر ۱۲ رقم باشد؛ اعشار به نزدیک‌ترین تومان گرد می‌شود.");
+            return;
+        }
+        setPriceState((current) => ({
+            ...current,
+            maxValue: next,
+            maxEntered: true,
+            ...(minValue && BigInt(next) < BigInt(minValue) ? { minValue: next } : {}),
+        }));
+        setError(null);
     }
 
     function applyRange(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const min = normalizePriceInput(minValue);
-        const max = normalizePriceInput(maxValue);
-        const nextMin = min ? parseProductPrice(min) : undefined;
-        const nextMax = max ? parseProductPrice(max) : undefined;
+        const nextMin = minValue || undefined;
+        const nextMax = maxValue || undefined;
 
-        if ((min && !nextMin) || (max && !nextMax)) {
-            setError("قیمت را با حداکثر دو رقم اعشار وارد کنید.");
-            return;
-        }
-        if (nextMin && nextMax && compareProductPrices(nextMin, nextMax) > 0) {
+        if (nextMin && nextMax && BigInt(nextMin) > BigInt(nextMax)) {
             setError("حداقل قیمت نباید از حداکثر قیمت بیشتر باشد.");
             return;
         }
@@ -144,8 +164,7 @@ function PriceRangeFilter({
     }
 
     function clearRange() {
-        setMinValue("");
-        setMaxValue("");
+        setPriceState((current) => ({ ...current, minValue: "", maxValue: "", minEntered: false, maxEntered: false }));
         setError(null);
         router.push(buildProductListHref(filters, {
             minPrice: null,
@@ -156,7 +175,7 @@ function PriceRangeFilter({
     }
 
     function updateFromSlider(which: "min" | "max", value: string) {
-        const exact = sliderPrice(Number(value));
+        const exact = sliderPrice(value);
         if (which === "min") updateMin(exact);
         else updateMax(exact);
     }
@@ -189,11 +208,9 @@ function PriceRangeFilter({
                                 <input
                                     id={`product-price-${key}-${idPrefix}`}
                                     type="text"
-                                    inputMode="decimal"
+                                    inputMode="numeric"
                                     maxLength={22}
-                                    value={editingField === key ? toPersianDigits(state) : formatPriceInput(state)}
-                                    onFocus={() => setEditingField(key)}
-                                    onBlur={() => setEditingField(null)}
+                                    value={formatPriceInput(state)}
                                     onChange={(event) => update(event.currentTarget.value)}
                                     aria-label={aria}
                                     aria-invalid={Boolean(error)}
@@ -206,18 +223,21 @@ function PriceRangeFilter({
                         {error ? <p role="alert" className="text-xs leading-5 text-destructive">{error}</p> : null}
 
                         <div className="space-y-2 pt-1">
-                            {hasSliderRange ? (
+                            {hasSliderScale ? (
                                 <div
-                                    className="nova-price-range relative h-7 px-2"
+                                    className={`nova-price-range relative h-7 px-2 ${sliderEnabled ? "" : "opacity-50"}`}
                                     role="group"
                                     aria-label="انتخاب محدوده قیمت با کشیدن دستگیره‌ها"
+                                    aria-disabled={!sliderEnabled}
                                     dir="rtl"
                                 >
                                     <div
                                         aria-hidden="true"
                                         className="absolute inset-x-2 top-1/2 h-1 -translate-y-1/2 rounded-full"
                                         style={{
-                                            background: `linear-gradient(to left, var(--muted) 0%, var(--muted) ${minPercent}%, var(--filter-range-active) ${minPercent}%, var(--filter-range-active) ${maxPercent}%, var(--muted) ${maxPercent}%, var(--muted) 100%)`,
+                                            background: sliderEnabled
+                                                ? `linear-gradient(to left, var(--muted) 0%, var(--muted) ${minPercent}%, var(--filter-range-active) ${minPercent}%, var(--filter-range-active) ${maxPercent}%, var(--muted) ${maxPercent}%, var(--muted) 100%)`
+                                                : "linear-gradient(to left, var(--muted), var(--muted))",
                                         }}
                                     />
                                     <div aria-hidden="true" className="pointer-events-none absolute inset-x-2 top-1/2 flex -translate-y-1/2 justify-between px-0.5">
@@ -231,9 +251,9 @@ function PriceRangeFilter({
                                         type="range"
                                         min={domainMin}
                                         max={activeMax ?? domainMax}
-                                        step="0.01"
+                                        step="1"
                                         value={activeMin ?? domainMin}
-                                        disabled={!hasSliderRange}
+                                        disabled={!sliderEnabled}
                                         onChange={(event) => updateFromSlider("min", event.currentTarget.value)}
                                         className="absolute inset-0"
                                     />
@@ -243,9 +263,9 @@ function PriceRangeFilter({
                                         type="range"
                                         min={activeMin ?? domainMin}
                                         max={domainMax}
-                                        step="0.01"
+                                        step="1"
                                         value={activeMax ?? domainMax}
-                                        disabled={!hasSliderRange}
+                                        disabled={!sliderEnabled}
                                         onChange={(event) => updateFromSlider("max", event.currentTarget.value)}
                                         className="absolute inset-0"
                                     />
@@ -267,7 +287,7 @@ function PriceRangeFilter({
                             <button type="submit" className="min-h-9 flex-1 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90">
                                 اعمال قیمت
                             </button>
-                            {filters.minPrice !== undefined || filters.maxPrice !== undefined ? (
+                            {minValue || maxValue || filters.minPrice !== undefined || filters.maxPrice !== undefined ? (
                                 <button type="button" onClick={clearRange} className="min-h-9 rounded-xl border border-border px-3 text-xs font-semibold text-muted-foreground transition hover:text-primary">
                                     پاک‌کردن
                                 </button>
@@ -289,8 +309,9 @@ function CategoryFilterContent({
     idPrefix,
 }: Props & { onNavigate?: () => void; idPrefix: "desktop" | "mobile" }) {
     const router = useRouter();
-    const categoryList = orderedCategories(categories);
+    const categoryList = categories;
     const selectedCount = filters.categoryIds.length;
+    const [categoriesExpanded, setCategoriesExpanded] = useState(true);
     const clearHref = buildProductListHref(filters, {
         search: null,
         categoryIds: null,
@@ -302,68 +323,83 @@ function CategoryFilterContent({
 
     return (
         <div className="space-y-5">
-            <section aria-labelledby={`category-filter-title-${idPrefix}`}>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                    <h3 id={`category-filter-title-${idPrefix}`} className="text-sm font-bold">دسته‌بندی</h3>
-                    {selectedCount > 0 ? (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                            {selectedCount.toLocaleString("fa-IR")} انتخاب‌شده
-                        </span>
-                    ) : null}
-                </div>
+            <section className="border-t border-border pt-4" aria-labelledby={`category-filter-title-${idPrefix}`}>
+                <button
+                    type="button"
+                    aria-expanded={categoriesExpanded}
+                    aria-controls={`category-filter-panel-${idPrefix}`}
+                    onClick={() => setCategoriesExpanded((current) => !current)}
+                    className="flex min-h-9 w-full items-center justify-between gap-3 text-right"
+                >
+                    <span className="flex items-center gap-2.5">
+                        <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+                        <span id={`category-filter-title-${idPrefix}`} className="text-sm font-bold">دسته‌بندی</span>
+                        {selectedCount > 0 ? (
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                {selectedCount.toLocaleString("fa-IR")}
+                            </span>
+                        ) : null}
+                    </span>
+                    <ChevronDown aria-hidden="true" className={`size-4 text-muted-foreground transition-transform ${categoriesExpanded ? "rotate-180" : ""}`} />
+                </button>
 
-                {categoryError ? (
-                    <p role="status" className="rounded-xl bg-muted/60 px-3 py-4 text-xs leading-6 text-muted-foreground">
-                        دریافت دسته‌بندی‌ها ممکن نیست.
-                    </p>
-                ) : categoryList.length === 0 ? (
-                    <p className="rounded-xl bg-muted/60 px-3 py-4 text-xs leading-6 text-muted-foreground">
-                        دسته‌بندی‌ای برای فیلتر موجود نیست.
-                    </p>
-                ) : (
-                    <nav aria-label="فیلتر بر اساس دسته‌بندی" className="space-y-1">
-                        <Link
-                            href={buildProductListHref(filters, { categoryIds: null, page: 1 })}
-                            onClick={onNavigate}
-                            aria-current={selectedCount === 0 ? "true" : undefined}
-                            className={`flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition ${selectedCount === 0 ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted"}`}
-                        >
-                            <span>همهٔ دسته‌ها</span>
-                            {selectedCount === 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
-                        </Link>
-
-                        {categoryList.map((category) => {
-                            const selected = filters.categoryIds.includes(category.id);
-                            const nextCategoryIds = selected
-                                ? filters.categoryIds.filter((id) => id !== category.id)
-                                : [...filters.categoryIds, category.id];
-                            const isChild = Boolean(category.parentId);
-
-                            return (
-                                <label
-                                    key={category.id}
-                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl py-2 text-sm transition ${isChild ? "pr-6 pl-3" : "px-3 font-semibold"} ${selected ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
+                {categoriesExpanded ? (
+                    <div id={`category-filter-panel-${idPrefix}`} className="mt-3">
+                        {categoryError ? (
+                            <p role="status" className="rounded-xl bg-muted/60 px-3 py-4 text-xs leading-6 text-muted-foreground">
+                                دریافت دسته‌بندی‌ها ممکن نیست.
+                            </p>
+                        ) : categoryList.length === 0 ? (
+                            <p className="rounded-xl bg-muted/60 px-3 py-4 text-xs leading-6 text-muted-foreground">
+                                دسته‌بندی‌ای برای فیلتر موجود نیست.
+                            </p>
+                        ) : (
+                            <>
+                                <Link
+                                    href={buildProductListHref(filters, { categoryIds: null, page: 1 })}
+                                    onClick={onNavigate}
+                                    aria-current={selectedCount === 0 ? "true" : undefined}
+                                    className={`mb-2 flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition ${selectedCount === 0 ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted"}`}
                                 >
-                                    <input
-                                        type="checkbox"
-                                        checked={selected}
-                                        aria-label={`انتخاب دسته ${category.name}`}
-                                        onChange={() => {
-                                            router.push(buildProductListHref(filters, { categoryIds: nextCategoryIds, page: 1 }));
-                                            onNavigate?.();
-                                        }}
-                                        className="size-4 shrink-0 cursor-pointer rounded border-2 border-border accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                                    />
-                                    <span className="min-w-0 flex-1 truncate">{category.name}</span>
-                                </label>
-                            );
-                        })}
-                    </nav>
-                )}
+                                    <span>همهٔ دسته‌ها</span>
+                                    {selectedCount === 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
+                                </Link>
+                                <div className="nova-category-scroll rounded-xl" tabIndex={0} aria-label="دسته‌بندی‌های قابل فیلتر">
+                                    <nav aria-label="فیلتر بر اساس دسته‌بندی" className="space-y-1">
+                                        {categoryList.map((category) => {
+                                            const selected = filters.categoryIds.includes(category.id);
+                                            const nextCategoryIds = selected
+                                                ? filters.categoryIds.filter((id) => id !== category.id)
+                                                : [...filters.categoryIds, category.id];
+
+                                            return (
+                                                <label
+                                                    key={category.id}
+                                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${selected ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted"}`}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selected}
+                                                        aria-label={`انتخاب دسته ${category.name}`}
+                                                        onChange={() => {
+                                                            router.push(buildProductListHref(filters, { categoryIds: nextCategoryIds, page: 1 }));
+                                                            onNavigate?.();
+                                                        }}
+                                                        className="size-4 shrink-0 cursor-pointer rounded border-2 border-border accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                    />
+                                                    <span className="min-w-0 flex-1 truncate">{category.name}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </nav>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                ) : null}
             </section>
 
             <PriceRangeFilter
-                key={`${filters.categoryIds.join("|")}:${filters.search ?? ""}:${filters.minPrice ?? ""}:${filters.maxPrice ?? ""}:${filters.sort}:${filters.page}`}
                 filters={filters}
                 priceBounds={priceBounds}
                 idPrefix={idPrefix}
@@ -405,7 +441,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError, price
                 ) : null}
             </button>
 
-            <aside className="sticky top-32 hidden max-h-[calc(100vh-9rem)] w-64 shrink-0 self-start overflow-y-auto rounded-2xl border border-border bg-card p-4 lg:block">
+            <aside className="sticky top-32 hidden w-64 shrink-0 self-start rounded-2xl border border-border bg-card p-4 lg:block">
                 <div className="mb-4 flex items-center gap-2 border-b border-border pb-4">
                     <SlidersHorizontal aria-hidden="true" className="size-4 text-primary" />
                     <h2 className="text-sm font-bold">فیلترها</h2>
@@ -437,7 +473,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError, price
                             <X aria-hidden="true" className="size-5" />
                         </button>
                     </header>
-                    <div className="flex-1 overflow-y-auto p-4">
+                    <div className="min-h-0 flex-1 overflow-hidden p-4">
                         <CategoryFilterContent
                             categories={categories}
                             filters={filters}
