@@ -242,7 +242,7 @@ describe("checkout", () => {
             productId: secondProductId,
             quantity: 1,
             lineTotal: "125000.00",
-            product: { ...cart.items[0]!.product, id: secondProductId, name: "محصول دوم" },
+            product: { ...cart.items[0]!.product, id: secondProductId, name: "محصول دوم", slug: "second-product" },
         };
         let orderedCart: Cart = { ...cart, items: [cart.items[0]!, secondItem], totalQuantity: 3 };
         api.get.mockImplementation(async (path: string) => {
@@ -265,11 +265,11 @@ describe("checkout", () => {
         const initialRows = [...(host?.querySelectorAll("article") ?? [])];
         expect(initialRows).toHaveLength(2);
         const rowIds = () => [...(host?.querySelectorAll("article") ?? [])].map(row => row.querySelector("a")?.getAttribute("href"));
-        expect(rowIds()).toEqual([`/products/${productId}`, `/products/${secondProductId}`]);
+        expect(rowIds()).toEqual(["/products/real-product", "/products/second-product"]);
 
         await clickButton("افزایش تعداد محصول واقعی سبد");
         await waitForText("۴");
-        expect(rowIds()).toEqual([`/products/${productId}`, `/products/${secondProductId}`]);
+        expect(rowIds()).toEqual(["/products/real-product", "/products/second-product"]);
         expect([...(host?.querySelectorAll("article") ?? [])]).toEqual(initialRows);
     });
 

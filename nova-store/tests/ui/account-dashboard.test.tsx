@@ -53,6 +53,8 @@ describe("customer account dashboard", () => {
         expect(markup).toContain("customer@example.test");
         expect(markup).toContain("NOVA-ORDER-REAL");
         expect(markup).toContain("محصول دلخواه API");
+        expect(markup).toContain('href="/products/api-product"');
+        expect(markup).not.toContain(`href="/products/${favorite.productId}"`);
         expect(markup).toContain("۳");
         expect(markup).not.toContain("محمد");
         expect(markup).not.toContain("ORD-2025");

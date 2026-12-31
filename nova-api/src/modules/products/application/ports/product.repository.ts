@@ -54,6 +54,7 @@ export type DeleteProductResult =
 export interface ProductRepository {
     create(data: CreateProductData, images?: ProductImageCreateData[]): Promise<CreateProductResult>;
     findById(id: string): Promise<Product | null>;
+    findBySlug(slug: string): Promise<Product | null>;
     list(query: ListProductsQuery): Promise<ListProductsResult>;
     update(id: string, data: UpdateProductData): Promise<UpdateProductResult>;
     delete(id: string): Promise<DeleteProductResult>;

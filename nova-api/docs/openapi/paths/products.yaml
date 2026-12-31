@@ -181,6 +181,41 @@ products:
       '500':
         $ref: "../schemas/common.yaml#/responses/InternalServerError"
 
+productBySlug:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/ProductSlugPathParam"
+  get:
+    operationId: getProductBySlug
+    tags:
+      - Products
+    summary: Get a published product by slug
+    description: >-
+      Public lookup by the exact stored product slug. Returns 404 PRODUCT_NOT_FOUND
+      when the product does not exist or is not PUBLISHED and active. The response
+      uses the same ProductResponse schema as GET /products/{id}. The existing ID
+      endpoint remains available for compatibility.
+    security: []
+    responses:
+      '200':
+        description: Product found and publicly visible.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductResponse"
+      '404':
+        description: Product not found or not publicly visible (PRODUCT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
 productById:
   parameters:
     - $ref: "../schemas/common.yaml#/parameters/ProductIdPathParam"

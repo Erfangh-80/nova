@@ -12,6 +12,7 @@ import {
 
 import { createProduct } from "../../application/use-cases/create-product.js";
 import { getProduct } from "../../application/use-cases/get-product.js";
+import { getProductBySlug } from "../../application/use-cases/get-product-by-slug.js";
 import { listProducts } from "../../application/use-cases/list-products.js";
 import { updateProduct } from "../../application/use-cases/update-product.js";
 import { deleteProduct } from "../../application/use-cases/delete-product.js";
@@ -29,6 +30,7 @@ function getRouteParam(value: string | string[] | undefined): string {
 export function createProductController(
     create: ReturnType<typeof createProduct>,
     get: ReturnType<typeof getProduct>,
+    getBySlug: ReturnType<typeof getProductBySlug>,
     list: ReturnType<typeof listProducts>,
     update: ReturnType<typeof updateProduct>,
     remove: ReturnType<typeof deleteProduct>,
@@ -142,6 +144,25 @@ export function createProductController(
                 res.status(200).json({
                     data: result.product,
                 });
+            } catch (error) {
+                next(error);
+            }
+        },
+
+        getBySlug: async (
+            req: Request,
+            res: Response,
+            next: NextFunction,
+        ): Promise<void> => {
+            try {
+                const result = await getBySlug(getRouteParam(req.params.slug));
+
+                if (!result.success || result.product.status !== "PUBLISHED" || !result.product.isActive) {
+                    res.status(404).json({ error: { code: "PRODUCT_NOT_FOUND" } });
+                    return;
+                }
+
+                res.status(200).json({ data: result.product });
             } catch (error) {
                 next(error);
             }

@@ -7,19 +7,23 @@ import type { ApiSchemas } from "@/lib/api/types";
 
 const mocks = vi.hoisted(() => ({
     getPublicProduct: vi.fn(),
+    getPublicProductBySlug: vi.fn(),
     getPublicCategory: vi.fn(),
     getProductListing: vi.fn(),
+    redirect: vi.fn(),
     notFound: vi.fn(),
 }));
 
 vi.mock("@/lib/api/server/catalog", () => ({
     getPublicProduct: mocks.getPublicProduct,
+    getPublicProductBySlug: mocks.getPublicProductBySlug,
     getPublicCategory: mocks.getPublicCategory,
     getProductListing: mocks.getProductListing,
 }));
 
 vi.mock("next/navigation", () => ({
     notFound: mocks.notFound,
+    redirect: mocks.redirect,
 }));
 
 import ProductPage from "@/app/(store)/products/[slug]/page";
@@ -58,6 +62,7 @@ const relatedProduct = {
 
 function setupApi({ related = [product, relatedProduct] } = {}) {
     mocks.getPublicProduct.mockResolvedValue(product);
+    mocks.getPublicProductBySlug.mockResolvedValue(product);
     mocks.getPublicCategory.mockResolvedValue(category);
     mocks.getProductListing.mockResolvedValue({
         data: related,
@@ -72,10 +77,10 @@ describe("product details server page", () => {
     it("loads product, category, and same-category products through public catalog cache reads", async () => {
         setupApi();
         const markup = renderToStaticMarkup(
-            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.id }) })}</QueryProvider>,
+            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.slug }) })}</QueryProvider>,
         );
 
-        expect(mocks.getPublicProduct).toHaveBeenCalledWith(product.id);
+        expect(mocks.getPublicProductBySlug).toHaveBeenCalledWith(product.slug);
         expect(mocks.getPublicCategory).toHaveBeenCalledWith(category.id);
         expect(mocks.getProductListing).toHaveBeenCalledWith({
             page: 1,
@@ -86,20 +91,20 @@ describe("product details server page", () => {
         expect(markup).toContain("لوازم آشپزخانه");
         expect(markup).toContain("محصولات مرتبط");
         expect(markup).toContain("توستر دماوند");
-        expect(markup).not.toContain(`href="/products/${product.id}"`);
-        expect(markup).toContain(`href="/products/${relatedProduct.id}"`);
+        expect(markup).not.toContain(`href="/products/${product.slug}"`);
+        expect(markup).toContain(`href="/products/${relatedProduct.slug}"`);
     });
 
     it("hides related products when filtering out the current product leaves no results", async () => {
         setupApi({ related: [product] });
         const markup = renderToStaticMarkup(
-            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.id }) })}</QueryProvider>,
+            <QueryProvider>{await ProductPage({ params: Promise.resolve({ slug: product.slug }) })}</QueryProvider>,
         );
         expect(markup).not.toContain("محصولات مرتبط");
     });
 
     it("uses notFound for a product the API cannot find", async () => {
-        mocks.getPublicProduct.mockRejectedValue(
+        mocks.getPublicProductBySlug.mockRejectedValue(
             new ApiError({ status: 404, code: "PRODUCT_NOT_FOUND", message: "Not found" }),
         );
         mocks.notFound.mockImplementation(() => {
@@ -110,5 +115,19 @@ describe("product details server page", () => {
             ProductPage({ params: Promise.resolve({ slug: "missing-product" }) }),
         ).rejects.toThrow("NEXT_NOT_FOUND");
         expect(mocks.notFound).toHaveBeenCalledOnce();
+    });
+
+    it("redirects a legacy UUID product URL to the canonical slug after the slug lookup misses", async () => {
+        setupApi();
+        mocks.getPublicProductBySlug.mockRejectedValueOnce(
+            new ApiError({ status: 404, code: "PRODUCT_NOT_FOUND", message: "Not found" }),
+        );
+        mocks.redirect.mockImplementation((href: string) => { throw new Error(`NEXT_REDIRECT:${href}`); });
+
+        await expect(ProductPage({ params: Promise.resolve({ slug: product.id }) }))
+            .rejects.toThrow(`NEXT_REDIRECT:/products/${product.slug}`);
+        expect(mocks.getPublicProductBySlug).toHaveBeenCalledWith(product.id);
+        expect(mocks.getPublicProduct).toHaveBeenCalledWith(product.id);
+        expect(mocks.redirect).toHaveBeenCalledWith(`/products/${product.slug}`);
     });
 });

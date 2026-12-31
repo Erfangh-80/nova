@@ -16,6 +16,7 @@ import { getBrowserApiClient } from "@/lib/api/browser";
 import { useSession } from "@/features/auth/hooks/use-auth";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { productDetailHref } from "@/features/products/utils/product-detail-url";
 import { orderStatusClass } from "@/features/orders/order-status";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -84,7 +85,7 @@ export function AccountDashboard() {
                 </div>
                 {favorites.isPending ? <p role="status" className="text-sm text-slate-500">در حال دریافت علاقه‌مندی‌ها...</p>
                     : favorites.isError ? <p role="alert" className="text-sm text-rose-600">دریافت علاقه‌مندی‌ها ناموفق بود.</p>
-                    : latestFavorites.length ? <div className="space-y-3">{latestFavorites.map((favorite) => <article key={favorite.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-white/10"><Heart size={19} className="text-rose-500" /><div className="min-w-0 flex-1"><Link href={`/products/${favorite.product.slug}`} className="font-bold hover:text-rose-500">{favorite.product.name}</Link><p className="mt-1 text-sm text-slate-500">{money(favorite.product.price)}</p></div><Link href={`/products/${favorite.product.slug}`} className="text-xs text-slate-500">جزئیات <ArrowLeft className="inline" size={14} /></Link></article>)}</div>
+                    : latestFavorites.length ? <div className="space-y-3">{latestFavorites.map((favorite) => { const productHref = productDetailHref(favorite.product.slug); return <article key={favorite.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-white/10"><Heart size={19} className="text-rose-500" /><div className="min-w-0 flex-1">{productHref ? <Link href={productHref} className="font-bold hover:text-rose-500">{favorite.product.name}</Link> : <span className="font-bold">{favorite.product.name}</span>}<p className="mt-1 text-sm text-slate-500">{money(favorite.product.price)}</p></div>{productHref ? <Link href={productHref} className="text-xs text-slate-500">جزئیات <ArrowLeft className="inline" size={14} /></Link> : null}</article>; })}</div>
                     : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">هنوز محصولی به علاقه‌مندی‌ها اضافه نشده است.</p>}
             </section>
 

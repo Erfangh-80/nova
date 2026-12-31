@@ -8,8 +8,8 @@ import app from "../../../src/app.js";
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
-const EXPECTED_OPERATION_COUNT = 55;
-const EXPECTED_PATH_COUNT = 38;
+const EXPECTED_OPERATION_COUNT = 56;
+const EXPECTED_PATH_COUNT = 39;
 
 const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/": ["get"],
@@ -31,6 +31,7 @@ const EXPECTED_OPERATIONS: Record<string, string[]> = {
     "/categories/{id}": ["get", "patch", "delete"],
     "/products": ["get", "post"],
     "/products/{id}": ["get", "patch", "delete"],
+    "/products/slug/{slug}": ["get"],
     "/products/{productId}/images": ["get", "post"],
     "/products/{productId}/images/{imageId}": ["get", "patch", "delete"],
     "/products/{productId}/images/{imageId}/file": ["put"],

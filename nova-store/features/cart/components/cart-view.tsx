@@ -14,6 +14,7 @@ import { ProductCartControl } from "@/features/products/components/product-cart-
 import { primaryProductImage } from "@/features/products/utils/product-image-url";
 import { queryKeys } from "@/lib/query/keys";
 import { formatPrice } from "@/features/products/utils/format-price";
+import { productDetailHref } from "@/features/products/utils/product-detail-url";
 import { AddressFormDialog } from "@/features/account/components/addresses/address-form-dialog";
 import { AddressesView } from "@/features/account/components/addresses/addresses-view";
 
@@ -199,16 +200,16 @@ export function CartView() {
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
             <section className="space-y-3" aria-label="اقلام سبد خرید">
                 {step < 3 ? <>
-                    {currentCart.items.map(item => <article key={item.id} className="flex min-w-0 flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
-                        <Link href={`/products/${encodeURIComponent(item.productId)}`} aria-label={`مشاهده ${item.product.name}`} className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:size-24">
+                    {currentCart.items.map(item => { const productHref = productDetailHref(item.product.slug); return <article key={item.id} className="flex min-w-0 flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5">
+                        {productHref ? <Link href={productHref} aria-label={`مشاهده ${item.product.name}`} className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:size-24">
                             <ProductImageView image={primaryProductImage(item.product.images)} productName={item.product.name} sizes="96px" />
-                        </Link>
-                        <div className="min-w-0 flex-1"><Link href={`/products/${encodeURIComponent(item.productId)}`} className="break-words text-sm font-bold hover:text-primary sm:text-base">{item.product.name}</Link><p className="mt-1 text-xs text-slate-500">قیمت واحد {formatPrice(item.unitPrice)} تومان · موجودی {item.product.stock.toLocaleString("fa-IR")}</p></div>
+                        </Link> : <span className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-slate-50 sm:size-24"><ProductImageView image={primaryProductImage(item.product.images)} productName={item.product.name} sizes="96px" /></span>}
+                        <div className="min-w-0 flex-1">{productHref ? <Link href={productHref} className="break-words text-sm font-bold hover:text-primary sm:text-base">{item.product.name}</Link> : <span className="break-words text-sm font-bold sm:text-base">{item.product.name}</span>}<p className="mt-1 text-xs text-slate-500">قیمت واحد {formatPrice(item.unitPrice)} تومان · موجودی {item.product.stock.toLocaleString("fa-IR")}</p></div>
                         <div className="min-w-28 text-left"><span className="text-[11px] text-slate-500">جمع ردیف</span><strong className="mt-1 block text-sm tabular-nums">{formatPrice(item.lineTotal)} <span className="text-xs font-normal">تومان</span></strong></div>
                         <div className="flex items-center gap-2" aria-label={`تعداد ${item.product.name}`}>
                             <ProductCartControl productId={item.productId} productName={item.product.name} stock={item.product.stock} isActive={item.product.stock > 0} showRemove />
                         </div>
-                    </article>)}
+                    </article>; })}
                     {step === 2 && selectedAddress && <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#171923] sm:p-5"><h2 className="flex items-center gap-2 text-sm font-bold"><MapPin aria-hidden="true" className="size-4 text-primary" />نشانی تحویل انتخاب‌شده</h2><p className="mt-2 text-sm font-semibold">{addressTitle(selectedAddress)} · {selectedAddress.receiverName} · {selectedAddress.receiverPhone}</p><p className="mt-1 break-words text-xs leading-6 text-slate-500">{selectedAddress.province}، {selectedAddress.city}، {selectedAddress.address}، پلاک {selectedAddress.plaque || "—"}، واحد {selectedAddress.unit || "—"}، کد پستی {selectedAddress.postalCode}</p></section>}
                 </> : <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#171923] sm:p-6">
                     <div><h2 className="font-bold">مرحلهٔ ۳ · تأیید و ثبت سفارش</h2><p className="mt-1 text-sm text-slate-500">نشانی و مبلغ را بررسی کنید و سپس صریحاً سفارش را ثبت کنید.</p></div>

@@ -116,6 +116,8 @@ describe("customer account UX", () => {
         expect(markup).toContain("موجود");
         expect(markup).toContain('title="مشاهده" aria-label="مشاهده"');
         expect(markup).toContain("lucide-eye");
+        expect(markup).toContain('href="/products/account-ux-product"');
+        expect(markup).not.toContain(`href="/products/${product.id}"`);
     });
 
     it("shows availability and cart actions from real product fields for multiple items", () => {

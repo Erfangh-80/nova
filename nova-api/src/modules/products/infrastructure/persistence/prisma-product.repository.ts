@@ -56,6 +56,10 @@ export function createPrismaProductRepository(prisma: PrismaClient): ProductRepo
             const product = await prisma.product.findUnique({ where: { id }, include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } });
             return product ? toProduct(product) : null;
         },
+        async findBySlug(slug: string): Promise<Product | null> {
+            const product = await prisma.product.findUnique({ where: { slug }, include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } });
+            return product ? toProduct(product) : null;
+        },
         async list(query: ListProductsQuery): Promise<ListProductsResult> {
             const categoryIds = [...new Set([
                 ...(query.categoryId ? [query.categoryId] : []),

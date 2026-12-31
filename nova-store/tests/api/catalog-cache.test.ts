@@ -21,6 +21,7 @@ import {
     getAllPublicCategories,
     getPublicCategory,
     getPublicProduct,
+    getPublicProductBySlug,
     PUBLIC_CATALOG_CACHE_POLICY,
 } from "@/lib/api/server/catalog";
 
@@ -89,15 +90,18 @@ describe("public catalog cache policy", () => {
         await getPublicCategories({ page: 1, limit: 100, sort: "name_asc", parentId: "null" });
         await getPublicCategory("category-id");
         await getPublicProduct("product-id");
+        await getPublicProductBySlug("wireless-headphones");
 
         expect(cacheMocks.get).toHaveBeenCalledWith("/categories", {
             query: { page: 1, limit: 100, sort: "name_asc", parentId: "null" },
         });
         expect(cacheMocks.get).toHaveBeenCalledWith("/categories/category-id");
         expect(cacheMocks.get).toHaveBeenCalledWith("/products/product-id");
+        expect(cacheMocks.get).toHaveBeenCalledWith("/products/slug/wireless-headphones");
         expect(cacheMocks.cacheTag).toHaveBeenCalledWith("catalog:categories");
         expect(cacheMocks.cacheTag).toHaveBeenCalledWith("catalog:categories", "catalog:category:category-id");
         expect(cacheMocks.cacheTag).toHaveBeenCalledWith("catalog:products", "catalog:product:product-id");
+        expect(cacheMocks.cacheTag).toHaveBeenCalledWith("catalog:products", "catalog:product-slug:wireless-headphones");
         expect(cacheMocks.cacheLife).toHaveBeenCalledWith({ stale: 30, revalidate: 90, expire: 1800 });
     });
 });
