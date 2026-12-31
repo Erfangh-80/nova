@@ -127,15 +127,50 @@ describe("product filter controls", () => {
         expect(routerPush).toHaveBeenLastCalledWith(`/products?sort=price_desc`);
     });
 
-    it("collapses and expands the price section with an accessible accordion button", async () => {
-        const toggle = host.querySelector<HTMLButtonElement>('button[aria-controls="price-filter-panel-desktop"]');
-        expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    it("keeps category and price accordions independent and restores checked states after collapsing", async () => {
+        const categoryToggle = host.querySelector<HTMLButtonElement>('button[aria-controls="category-filter-panel-desktop"]');
+        const priceToggle = host.querySelector<HTMLButtonElement>('button[aria-controls="price-filter-panel-desktop"]');
+        expect(categoryToggle?.getAttribute("aria-expanded")).toBe("true");
+        expect(priceToggle?.getAttribute("aria-expanded")).toBe("true");
+
+        await act(async () => categoryToggle?.click());
+        expect(categoryToggle?.getAttribute("aria-expanded")).toBe("false");
+        expect(host.querySelector("#category-filter-panel-desktop")).toBeNull();
+        expect(priceToggle?.getAttribute("aria-expanded")).toBe("true");
         expect(host.querySelector("#price-filter-panel-desktop")).toBeTruthy();
-        await act(async () => toggle?.click());
-        expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+
+        await act(async () => render({ ...baseFilters, categoryIds: [categories[0].id] }));
+        await act(async () => categoryToggle?.click());
+        const checkedCopies = host.querySelectorAll<HTMLInputElement>(`input[aria-label="انتخاب دسته ${categories[0].name}"]:checked`);
+        expect(checkedCopies).toHaveLength(2);
+
+        const freshPriceToggle = host.querySelector<HTMLButtonElement>('button[aria-controls="price-filter-panel-desktop"]');
+        await act(async () => freshPriceToggle?.click());
+        expect(freshPriceToggle?.getAttribute("aria-expanded")).toBe("false");
+        expect(host.querySelector("#category-filter-panel-desktop")).toBeTruthy();
         expect(host.querySelector("#price-filter-panel-desktop")).toBeNull();
-        await act(async () => toggle?.click());
-        expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("keeps URL-restored prices visible but does not treat them as manual slider activation", async () => {
+        await act(async () => render({
+            ...baseFilters,
+            minPrice: "150000",
+            maxPrice: "400000",
+        }));
+        const minInput = host.querySelector<HTMLInputElement>("#product-price-min-desktop");
+        const maxInput = host.querySelector<HTMLInputElement>("#product-price-max-desktop");
+        const minSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداقل قیمت"]');
+        const maxSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداکثر قیمت"]');
+        expect(minInput?.value).toBe("۱۵۰٬۰۰۰");
+        expect(maxInput?.value).toBe("۴۰۰٬۰۰۰");
+        expect(minSlider?.disabled).toBe(true);
+        expect(maxSlider?.disabled).toBe(true);
+
+        await setInputValue(minInput!, "۱۵۰۰۰۰");
+        expect(minSlider?.disabled).toBe(true);
+        await setInputValue(maxInput!, "۴۰۰۰۰۰");
+        expect(minSlider?.disabled).toBe(false);
+        expect(maxSlider?.disabled).toBe(false);
     });
 
     it("synchronizes both numeric price fields and range handles, clamps crossed values, and applies through the URL", async () => {
@@ -147,12 +182,18 @@ describe("product filter controls", () => {
         expect(maxInput).toBeTruthy();
         expect(minSlider).toBeTruthy();
         expect(maxSlider).toBeTruthy();
+        expect(minSlider?.disabled).toBe(true);
+        expect(maxSlider?.disabled).toBe(true);
+        expect(routerPush).not.toHaveBeenCalled();
 
         await setInputValue(minInput!, "۱۵۰۰۰۰");
         expect(minSlider?.value).toBe("150000");
+        expect(minSlider?.disabled).toBe(true);
 
         await setInputValue(maxInput!, "۴۰۰۰۰۰");
         expect(maxSlider?.value).toBe("400000");
+        expect(minSlider?.disabled).toBe(false);
+        expect(maxSlider?.disabled).toBe(false);
         const activeTrack = host.querySelector<HTMLElement>(".nova-price-range > div");
         expect(activeTrack?.style.background).toContain("12.5%");
         expect(activeTrack?.style.background).toContain("75%");
@@ -172,5 +213,35 @@ describe("product filter controls", () => {
             host.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
         });
         expect(routerPush).toHaveBeenLastCalledWith("/products?minPrice=450000&maxPrice=450000&sort=price_desc");
+    });
+
+    it("rounds decimal API/input prices to integer Toman and clears stale slider values and URL filters", async () => {
+        const minInput = host.querySelector<HTMLInputElement>("#product-price-min-desktop");
+        const maxInput = host.querySelector<HTMLInputElement>("#product-price-max-desktop");
+        const minSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداقل قیمت"]');
+        const maxSlider = host.querySelector<HTMLInputElement>('input[aria-label="دستگیره حداکثر قیمت"]');
+
+        await setInputValue(minInput!, "2053970.59");
+        expect(minInput?.value).toBe("۲٬۰۵۳٬۹۷۱");
+        await setInputValue(maxInput!, "54921459.78");
+        expect(maxInput?.value).toBe("۵۴٬۹۲۱٬۴۶۰");
+        expect(minSlider?.step).toBe("1");
+        expect(maxSlider?.step).toBe("1");
+        expect(minSlider?.value).toBe("2053971");
+        expect(maxSlider?.value).toBe("54921460");
+        expect(minSlider?.getAttribute("aria-valuetext")).toBe("۲٬۰۵۳٬۹۷۱ تومان");
+        expect(maxSlider?.getAttribute("aria-valuetext")).toBe("۵۴٬۹۲۱٬۴۶۰ تومان");
+        expect(minInput?.value).not.toMatch(/\./);
+        expect(maxInput?.value).not.toMatch(/\./);
+
+        const clearButton = [...host.querySelectorAll<HTMLButtonElement>("button")]
+            .find((button) => button.textContent?.includes("پاک‌کردن"));
+        expect(clearButton).toBeTruthy();
+        await act(async () => clearButton?.click());
+        expect(minInput?.value).toBe("");
+        expect(maxInput?.value).toBe("");
+        expect(minSlider?.disabled).toBe(true);
+        expect(maxSlider?.disabled).toBe(true);
+        expect(routerPush).toHaveBeenLastCalledWith("/products?sort=price_desc");
     });
 });

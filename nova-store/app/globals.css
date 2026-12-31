@@ -72,6 +72,39 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+.nova-category-scroll {
+  max-height: 10rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.nova-category-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.nova-category-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nova-category-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--border);
+}
+
+@media (min-width: 1024px) {
+  .nova-category-scroll {
+    max-height: 16rem;
+  }
+}
+
+@media (max-height: 640px) {
+  .nova-category-scroll {
+    max-height: 5rem;
+  }
+}
+
 .nova-price-range input[type="range"] {
   position: absolute;
   inset: 0;
@@ -116,6 +149,12 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
   cursor: grab;
   pointer-events: auto;
+}
+
+.nova-price-range input[type="range"]:disabled::-webkit-slider-thumb,
+.nova-price-range input[type="range"]:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+  background: var(--muted);
 }
 
 .nova-price-range input[type="range"]:focus-visible::-webkit-slider-thumb,

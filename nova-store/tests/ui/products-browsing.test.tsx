@@ -14,10 +14,12 @@ import type { ProductListFilters } from "@/features/products/types/product-list-
 import {
     buildProductListHref,
     compareProductPrices,
+    formatIntegerToman,
     getProductPriceBounds,
     normalizePriceInput,
     parseProductPrice,
     parseProductSort,
+    toIntegerToman,
 } from "@/features/products/utils/product-list-query";
 import type { ApiSchemas } from "@/lib/api/types";
 
@@ -156,12 +158,17 @@ describe("product browsing filters and detail presentation", () => {
         expect(parseProductSort(undefined)).toBe("newest");
     });
 
-    it("normalizes Persian and grouped price input and compares decimal values exactly", () => {
+    it("normalizes Persian prices and rounds API decimals to whole Toman without floating-point output", () => {
         expect(normalizePriceInput("۱۲۳٬۴۵۶٫۷۵")).toBe("123456.75");
         expect(parseProductPrice("۱۲۳٬۴۵۶٫۷۵")).toBe("123456.75");
         expect(parseProductPrice("12.345")).toBeUndefined();
         expect(compareProductPrices("100.09", "100.10")).toBe(-1);
         expect(compareProductPrices("100.10", "100.10")).toBe(0);
+        expect(toIntegerToman("2053970.59")).toBe("2053971");
+        expect(toIntegerToman("2053970.49")).toBe("2053970");
+        expect(toIntegerToman("100.99", "floor")).toBe("100");
+        expect(toIntegerToman("100.01", "ceil")).toBe("101");
+        expect(formatIntegerToman("2053971")).toBe("۲٬۰۵۳٬۹۷۱");
         expect(getProductPriceBounds(["100000", "250000", "125000"])).toEqual({ min: "100000", max: "250000" });
     });
 
@@ -180,12 +187,16 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("لوازم آشپزخانه");
         expect(markup).toContain("type=\"checkbox\"");
         expect(markup).toContain("checked=\"\"");
+        expect(markup).toContain("nova-category-scroll");
+        expect(markup).toContain("aria-controls=\"category-filter-panel-desktop\"");
+        expect(markup).not.toContain("pr-6");
         expect(markup).toContain("پاک‌کردن همهٔ فیلترها");
         expect(markup).toContain("محدوده قیمت");
         expect(markup).toContain("حداقل قیمت به تومان");
         expect(markup).toContain("value=\"۱۰۰٬۰۰۰\"");
         expect(markup).toContain("type=\"range\"");
-        expect(markup).toContain("var(--filter-range-active)");
+        expect(markup).toContain("aria-disabled=\"true\"");
+        expect(markup).toContain("disabled=\"\"");
         expect(markup).toContain("type=\"checkbox\"");
         expect(markup).not.toContain("فقط کالاهای موجود");
     });
@@ -209,6 +220,25 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("href=\"/products?categoryIds=");
         expect(markup).toContain("minPrice=100000");
         expect(markup).toContain("maxPrice=500000");
+    });
+
+    it("shows applied decimal API prices as integer Persian Toman values in chips and inputs", () => {
+        const markup = renderWithQueryProvider(
+            <ProductsView
+                products={[product]}
+                categories={[rootCategory, childCategory]}
+                filters={{
+                    ...activeFilters,
+                    minPrice: "2053970.59",
+                    maxPrice: "54921459.78",
+                }}
+            />,
+        );
+        expect(markup).toContain("قیمت: ۲٬۰۵۳٬۹۷۱ تا ۵۴٬۹۲۱٬۴۶۰ تومان");
+        expect(markup).toContain("value=\"۲٬۰۵۳٬۹۷۱\"");
+        expect(markup).toContain("value=\"۵۴٬۹۲۱٬۴۶۰\"");
+        expect(markup).not.toContain("۲٬۰۵۳٬۹۷۰٫۵۹");
+        expect(markup).not.toContain("۵۴٬۹۲۱٬۴۵۹٫۷۸");
     });
 
     it("presents only available product details and gracefully handles missing description", () => {

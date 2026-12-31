@@ -11,6 +11,9 @@ const PRODUCT_SORTS: readonly ProductSort[] = [
     "price_desc",
 ];
 const PRICE_PATTERN = /^\d{1,12}(?:\.\d{1,2})?$/;
+const MAX_INTEGER_TOMAN = BigInt("999999999999");
+
+type PriceRounding = "floor" | "ceil" | "nearest";
 
 export function parseProductSort(value: unknown): ProductSort {
     return typeof value === "string" && PRODUCT_SORTS.includes(value as ProductSort)
@@ -31,6 +34,25 @@ export function parseProductPrice(value: unknown): string | undefined {
     if (typeof value !== "string") return undefined;
     const normalized = normalizePriceInput(value);
     return PRICE_PATTERN.test(normalized) ? normalized : undefined;
+}
+
+/** Converts an API decimal price string to whole Toman without floating-point arithmetic. */
+export function toIntegerToman(value: string, rounding: PriceRounding = "nearest"): string | undefined {
+    const normalized = normalizePriceInput(value);
+    if (!PRICE_PATTERN.test(normalized)) return undefined;
+    const [wholeText = "0", fractionText = ""] = normalized.split(".");
+    let whole = BigInt(wholeText);
+    const fraction = BigInt((fractionText + "00").slice(0, 2));
+
+    if (rounding === "ceil" && fraction > BigInt(0)) whole += BigInt(1);
+    if (rounding === "nearest" && fraction >= BigInt(50)) whole += BigInt(1);
+    if (whole > MAX_INTEGER_TOMAN) whole = MAX_INTEGER_TOMAN;
+    return whole.toString();
+}
+
+export function formatIntegerToman(value: string): string {
+    if (!/^\d+$/.test(value)) return "";
+    return BigInt(value).toLocaleString("fa-IR");
 }
 
 export function getProductPriceBounds(prices: readonly string[]): ProductPriceBounds | undefined {

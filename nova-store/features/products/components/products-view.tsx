@@ -8,10 +8,11 @@ import type { ProductListFilters, ProductPriceBounds } from "@/features/products
 import {
     buildProductListHref,
     getActiveProductFilterCount,
+    formatIntegerToman,
     getProductPriceBounds,
     hasActiveProductFilters,
+    toIntegerToman,
 } from "@/features/products/utils/product-list-query";
-import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -41,14 +42,14 @@ export function ProductsView({
     );
     const hasActiveFilters = hasActiveProductFilters(filters);
     const activeFilterCount = getActiveProductFilterCount(filters);
-    const minPrice = filters.minPrice;
-    const maxPrice = filters.maxPrice;
+    const minPrice = filters.minPrice ? toIntegerToman(filters.minPrice) : undefined;
+    const maxPrice = filters.maxPrice ? toIntegerToman(filters.maxPrice) : undefined;
     const priceDescription = minPrice && maxPrice
-        ? `قیمت: ${formatPrice(minPrice)} تا ${formatPrice(maxPrice)} تومان`
+        ? `قیمت: ${formatIntegerToman(minPrice)} تا ${formatIntegerToman(maxPrice)} تومان`
         : minPrice
-            ? `از ${formatPrice(minPrice)} تومان`
+            ? `از ${formatIntegerToman(minPrice)} تومان`
             : maxPrice
-                ? `تا ${formatPrice(maxPrice)} تومان`
+                ? `تا ${formatIntegerToman(maxPrice)} تومان`
                 : "";
     const totalPages = meta?.totalPages ?? 0;
     const priceBounds = suppliedPriceBounds ?? getProductPriceBounds(products.map((product) => product.price));
