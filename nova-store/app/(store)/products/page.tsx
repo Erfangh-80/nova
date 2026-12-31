@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import { ProductsView } from "@/features/products/components/products-view";
 import type { ProductListFilters } from "@/features/products/types/product-list-filters";
 import { getProductListing, getPublicCategories } from "@/lib/api/server/catalog";
-import { parseProductSort } from "@/features/products/utils/product-list-query";
+import {
+    compareProductPrices,
+    parseProductPrice,
+    parseProductSort,
+} from "@/features/products/utils/product-list-query";
 
 export const metadata: Metadata = {
     title: "همه محصولات",
@@ -30,19 +34,26 @@ function parseSearch(value: string | undefined): string | undefined {
     return search && search.length <= 100 ? search : undefined;
 }
 
-function parseCategoryId(value: string | undefined): string | undefined {
-    return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-        ? value
-        : undefined;
+function parseCategoryIds(...values: Array<string | string[] | undefined>): string[] {
+    const ids = values.flatMap((value) => value === undefined ? [] : Array.isArray(value) ? value : [value]);
+    return [...new Set(ids.filter((value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
 }
 
 export default async function ProductsPage({ searchParams }: Props) {
     const params = await searchParams;
     const search = parseSearch(firstValue(params.search));
-    const categoryId = parseCategoryId(firstValue(params.categoryId));
+    const categoryIds = parseCategoryIds(params.categoryIds, params.categoryId);
+    let minPrice = parseProductPrice(firstValue(params.minPrice));
+    let maxPrice = parseProductPrice(firstValue(params.maxPrice));
+    if (minPrice && maxPrice && compareProductPrices(minPrice, maxPrice) > 0) {
+        minPrice = undefined;
+        maxPrice = undefined;
+    }
     const filters: ProductListFilters = {
         ...(search ? { search } : {}),
-        ...(categoryId ? { categoryId } : {}),
+        categoryIds,
+        ...(minPrice ? { minPrice } : {}),
+        ...(maxPrice ? { maxPrice } : {}),
         sort: parseProductSort(firstValue(params.sort)),
         page: parsePage(firstValue(params.page)),
     };
@@ -53,7 +64,9 @@ export default async function ProductsPage({ searchParams }: Props) {
             limit: 20,
             sort: filters.sort,
             ...(filters.search ? { search: filters.search } : {}),
-            ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+            ...(filters.categoryIds.length ? { categoryIds: filters.categoryIds } : {}),
+            ...(filters.minPrice !== undefined ? { minPrice: filters.minPrice } : {}),
+            ...(filters.maxPrice !== undefined ? { maxPrice: filters.maxPrice } : {}),
         }),
         getPublicCategories({ page: 1, limit: 100, sort: "name_asc" }),
     ]);

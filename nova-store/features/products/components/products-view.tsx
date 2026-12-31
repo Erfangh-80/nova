@@ -5,7 +5,12 @@ import { ProductFilterSidebar } from "@/features/products/components/product-fil
 import { ProductSortControl } from "@/features/products/components/product-sort-control";
 import { ProductCard } from "@/features/products/components/product-card";
 import type { ProductListFilters } from "@/features/products/types/product-list-filters";
-import { buildProductListHref } from "@/features/products/utils/product-list-query";
+import {
+    buildProductListHref,
+    getActiveProductFilterCount,
+    hasActiveProductFilters,
+} from "@/features/products/utils/product-list-query";
+import { formatPrice } from "@/features/products/utils/format-price";
 import type { ApiSchemas } from "@/lib/api/types";
 
 type Product = ApiSchemas["Product"];
@@ -27,10 +32,21 @@ export function ProductsView({
     filters: ProductListFilters;
     error?: boolean;
 }) {
-    const selectedCategory = categories.find(
-        (category) => category.id === filters.categoryId,
+    const selectedCategories = filters.categoryIds.map((categoryId) =>
+        categories.find((category) => category.id === categoryId)
+        ?? { id: categoryId, name: "دستهٔ انتخاب‌شده" },
     );
-    const hasActiveFilters = Boolean(filters.search || filters.categoryId);
+    const hasActiveFilters = hasActiveProductFilters(filters);
+    const activeFilterCount = getActiveProductFilterCount(filters);
+    const minPrice = filters.minPrice;
+    const maxPrice = filters.maxPrice;
+    const priceDescription = minPrice && maxPrice
+        ? `قیمت: ${formatPrice(minPrice)} تا ${formatPrice(maxPrice)} تومان`
+        : minPrice
+            ? `از ${formatPrice(minPrice)} تومان`
+            : maxPrice
+                ? `تا ${formatPrice(maxPrice)} تومان`
+                : "";
     const totalPages = meta?.totalPages ?? 0;
 
     function pageHref(page: number): string {
@@ -56,9 +72,11 @@ export function ProductsView({
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                         <form action="/products" method="get" className="flex min-w-0 gap-2">
-                            {filters.categoryId ? (
-                                <input type="hidden" name="categoryId" value={filters.categoryId} />
-                            ) : null}
+                            {filters.categoryIds.map((categoryId) => (
+                                <input key={categoryId} type="hidden" name="categoryIds" value={categoryId} />
+                            ))}
+                            {filters.minPrice !== undefined ? <input type="hidden" name="minPrice" value={filters.minPrice} /> : null}
+                            {filters.maxPrice !== undefined ? <input type="hidden" name="maxPrice" value={filters.maxPrice} /> : null}
                             <input type="hidden" name="sort" value={filters.sort} />
                             <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                                 <span className="sr-only">جست‌وجوی محصولات</span>
@@ -95,12 +113,16 @@ export function ProductsView({
                                     {(meta?.total ?? products.length).toLocaleString("fa-IR")}
                                 </span>{" "}
                                 محصول
+                                {activeFilterCount > 0 ? <span className="mr-2 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">{activeFilterCount.toLocaleString("fa-IR")} فیلتر فعال</span> : null}
                             </p>
                             {hasActiveFilters ? (
                                 <Link
                                     href={buildProductListHref(filters, {
                                         search: null,
-                                        categoryId: null,
+                                        categoryIds: null,
+                                        minPrice: null,
+                                        maxPrice: null,
+                                        sort: "newest",
                                         page: 1,
                                     })}
                                     className="text-xs font-semibold text-primary transition hover:underline"
@@ -122,14 +144,28 @@ export function ProductsView({
                                         <span className="sr-only">حذف فیلتر جست‌وجو</span>
                                     </Link>
                                 ) : null}
-                                {filters.categoryId ? (
+                                {selectedCategories.map((category) => (
                                     <Link
-                                        href={buildProductListHref(filters, { categoryId: null, page: 1 })}
+                                        key={category.id}
+                                        href={buildProductListHref(filters, {
+                                            categoryIds: filters.categoryIds.filter((id) => id !== category.id),
+                                            page: 1,
+                                        })}
                                         className="inline-flex min-h-9 items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10"
                                     >
-                                        <span>دسته: {selectedCategory?.name ?? "دستهٔ انتخاب‌شده"}</span>
+                                        <span>دسته: {category.name}</span>
                                         <X aria-hidden="true" className="size-3.5" />
-                                        <span className="sr-only">حذف فیلتر دسته‌بندی</span>
+                                        <span className="sr-only">حذف فیلتر دسته‌بندی {category.name}</span>
+                                    </Link>
+                                ))}
+                                {priceDescription ? (
+                                    <Link
+                                        href={buildProductListHref(filters, { minPrice: null, maxPrice: null, page: 1 })}
+                                        className="inline-flex min-h-9 items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10"
+                                    >
+                                        <span>{priceDescription}</span>
+                                        <X aria-hidden="true" className="size-3.5" />
+                                        <span className="sr-only">حذف فیلتر قیمت</span>
                                     </Link>
                                 ) : null}
                             </div>
@@ -149,7 +185,10 @@ export function ProductsView({
                                     <Link
                                         href={buildProductListHref(filters, {
                                             search: null,
-                                            categoryId: null,
+                                            categoryIds: null,
+                                            minPrice: null,
+                                            maxPrice: null,
+                                            sort: "newest",
                                             page: 1,
                                         })}
                                         className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"

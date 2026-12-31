@@ -9,7 +9,8 @@ adminProducts:
       Admin-only paginated listing. Unlike GET /products, this endpoint does not
       force publication or active-state filters. Omit status and isActive to
       include all publication states and active/inactive products. Search matches
-      product name or description; category, sort, page, and limit are optional.
+      product name or description. Supports a legacy categoryId or repeated
+      categoryIds, inclusive minPrice/maxPrice in Toman, sort, page, and limit.
     security:
       - bearerAuth: []
     parameters:
@@ -17,6 +18,9 @@ adminProducts:
       - $ref: "../schemas/common.yaml#/parameters/LimitParam"
       - $ref: "../schemas/common.yaml#/parameters/SearchParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdsParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductMinPriceParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductMaxPriceParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductSortParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductStatusFilterParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductActiveFilterParam"

@@ -9,11 +9,48 @@ const PRODUCT_SORTS: readonly ProductSort[] = [
     "price_asc",
     "price_desc",
 ];
+const PRICE_PATTERN = /^\d{1,12}(?:\.\d{1,2})?$/;
 
 export function parseProductSort(value: unknown): ProductSort {
     return typeof value === "string" && PRODUCT_SORTS.includes(value as ProductSort)
         ? (value as ProductSort)
         : "newest";
+}
+
+export function normalizePriceInput(value: string): string {
+    return value
+        .trim()
+        .replace(/[۰-۹]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 1728))
+        .replace(/[٠-٩]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 1584))
+        .replace(/[٬,\s]/g, "")
+        .replace(/٫/g, ".");
+}
+
+export function parseProductPrice(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    const normalized = normalizePriceInput(value);
+    return PRICE_PATTERN.test(normalized) ? normalized : undefined;
+}
+
+export function compareProductPrices(first: string, second: string): number {
+    const parts = (value: string) => {
+        const [whole = "0", fraction = ""] = value.split(".");
+        return [Number(whole), Number((fraction + "00").slice(0, 2))] as const;
+    };
+    const [firstWhole, firstFraction] = parts(first);
+    const [secondWhole, secondFraction] = parts(second);
+    if (firstWhole !== secondWhole) return firstWhole < secondWhole ? -1 : 1;
+    return firstFraction < secondFraction ? -1 : firstFraction > secondFraction ? 1 : 0;
+}
+
+export function getActiveProductFilterCount(filters: ProductListFilters): number {
+    return filters.categoryIds.length
+        + Number(Boolean(filters.search))
+        + Number(filters.minPrice !== undefined || filters.maxPrice !== undefined);
+}
+
+export function hasActiveProductFilters(filters: ProductListFilters): boolean {
+    return getActiveProductFilterCount(filters) > 0;
 }
 
 export function buildProductListHref(
@@ -23,15 +60,25 @@ export function buildProductListHref(
     const search = Object.hasOwn(changes, "search")
         ? changes.search
         : filters.search;
-    const categoryId = Object.hasOwn(changes, "categoryId")
-        ? changes.categoryId
-        : filters.categoryId;
+    const categoryIds = Object.hasOwn(changes, "categoryIds")
+        ? changes.categoryIds ?? []
+        : filters.categoryIds;
+    const minPrice = Object.hasOwn(changes, "minPrice")
+        ? changes.minPrice
+        : filters.minPrice;
+    const maxPrice = Object.hasOwn(changes, "maxPrice")
+        ? changes.maxPrice
+        : filters.maxPrice;
     const sort = changes.sort ?? filters.sort;
     const page = changes.page ?? filters.page;
     const query = new URLSearchParams();
 
     if (search?.trim()) query.set("search", search.trim());
-    if (categoryId) query.set("categoryId", categoryId);
+    for (const categoryId of new Set(categoryIds)) {
+        query.append("categoryIds", categoryId);
+    }
+    if (minPrice) query.set("minPrice", minPrice);
+    if (maxPrice) query.set("maxPrice", maxPrice);
     if (sort !== "newest") query.set("sort", sort);
     if (page > 1) query.set("page", String(page));
 

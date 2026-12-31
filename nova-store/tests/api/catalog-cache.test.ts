@@ -46,7 +46,7 @@ describe("public catalog cache policy", () => {
     });
 
     it("keeps every list parameter in the request passed to the query-keyed cache scope", async () => {
-        const listing = { page: 4, limit: 20, search: "headphones", categoryId: "category-id", sort: "price_desc" as const };
+        const listing = { page: 4, limit: 20, search: "headphones", categoryIds: ["category-a", "category-b"], minPrice: "100000", maxPrice: "500000", sort: "price_desc" as const };
         await getProductListing(listing);
         await getProductListing({ ...listing, page: 5 });
 

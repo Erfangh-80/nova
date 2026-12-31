@@ -378,6 +378,44 @@ parameters:
       type: string
       format: uuid
 
+  ProductCategoryIdsParam:
+    name: categoryIds
+    in: query
+    required: false
+    description: >-
+      Repeat this parameter to select multiple categories. Products matching at
+      least one category are returned (OR semantics); duplicate IDs do not
+      duplicate products. A single value may be sent without repetition.
+    style: form
+    explode: true
+    schema:
+      type: array
+      minItems: 1
+      maxItems: 100
+      items:
+        type: string
+        format: uuid
+
+  ProductMinPriceParam:
+    name: minPrice
+    in: query
+    required: false
+    description: Inclusive minimum product price in Toman. Up to 12 integer digits and 2 decimals.
+    schema:
+      type: string
+      pattern: '^\d{1,12}(?:\.\d{1,2})?$'
+      example: "100000"
+
+  ProductMaxPriceParam:
+    name: maxPrice
+    in: query
+    required: false
+    description: Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals.
+    schema:
+      type: string
+      pattern: '^\d{1,12}(?:\.\d{1,2})?$'
+      example: "500000"
+
   ProductSortParam:
     name: sort
     in: query

@@ -26,6 +26,9 @@ export interface ListProductsQuery {
     limit: number;
     search?: string;
     categoryId?: string;
+    categoryIds?: string[];
+    minPrice?: string;
+    maxPrice?: string;
     status?: ProductStatus;
     isActive?: boolean;
     sort: "newest" | "price_asc" | "price_desc";

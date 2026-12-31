@@ -4,14 +4,18 @@ export type ProductSort = ApiComponents["parameters"]["ProductSortParam"];
 
 export interface ProductListFilters {
     search?: string;
-    categoryId?: string;
+    categoryIds: string[];
+    minPrice?: string;
+    maxPrice?: string;
     sort: ProductSort;
     page: number;
 }
 
 export type ProductFilterChanges = {
     search?: string | null;
-    categoryId?: string | null;
+    categoryIds?: string[] | null;
+    minPrice?: string | null;
+    maxPrice?: string | null;
     sort?: ProductSort;
     page?: number;
 };

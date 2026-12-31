@@ -33,6 +33,8 @@ const email = `product-api-${suffix}@example.com`;
 const password = "StrongPassword123!";
 
 const categoryId = randomUUID();
+const secondCategoryId = randomUUID();
+const thirdCategoryId = randomUUID();
 
 const createdProductIds: string[] = [];
 const extraUserEmails: string[] = [];
@@ -104,12 +106,12 @@ describe("Products API", () => {
     beforeAll(async () => {
         await prisma.$connect();
 
-        await prisma.category.create({
-            data: {
-                id: categoryId,
-                name: "Keyboards",
-                slug: `keyboards-${suffix}`,
-            },
+        await prisma.category.createMany({
+            data: [
+                { id: categoryId, name: "Keyboards", slug: `keyboards-${suffix}` },
+                { id: secondCategoryId, name: "Accessories", slug: `accessories-${suffix}` },
+                { id: thirdCategoryId, name: "Displays", slug: `displays-${suffix}` },
+            ],
         });
 
         const register = await request(app)
@@ -165,7 +167,7 @@ describe("Products API", () => {
             });
 
             await prisma.category.deleteMany({
-                where: { id: categoryId },
+                where: { id: { in: [categoryId, secondCategoryId, thirdCategoryId] } },
             });
         } finally {
             await prisma.$disconnect();
@@ -381,6 +383,68 @@ describe("Products API", () => {
             .query({ isActive: "yes" });
         expect(invalidBoolean.status).toBe(400);
         expect(invalidBoolean.body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("filters by multiple categories and inclusive price bounds before sorting and pagination", async () => {
+        const unique = `advanced-filter-${randomUUID().slice(0, 10)}`;
+        const a100 = await createProduct({ name: `${unique} A100`, slug: `${unique}-a100`, price: "100", categoryId });
+        const b200 = await createProduct({ name: `${unique} B200`, slug: `${unique}-b200`, price: "200", categoryId: secondCategoryId });
+        const c300 = await createProduct({ name: `${unique} C300`, slug: `${unique}-c300`, price: "300", categoryId: thirdCategoryId });
+        const b150 = await createProduct({ name: `${unique} B150`, slug: `${unique}-b150`, price: "150", categoryId: secondCategoryId });
+        const ids = {
+            a100: a100.body.data.id as string,
+            b200: b200.body.data.id as string,
+            c300: c300.body.data.id as string,
+            b150: b150.body.data.id as string,
+        };
+
+        const twoCategories = await request(app)
+            .get("/products")
+            .query({ search: unique, categoryIds: [categoryId, secondCategoryId] });
+        expect(twoCategories.status).toBe(200);
+        expect(twoCategories.body.data.map((product: { id: string }) => product.id).sort()).toEqual([ids.a100, ids.b200, ids.b150].sort());
+        expect(new Set(twoCategories.body.data.map((product: { id: string }) => product.id)).size).toBe(3);
+
+        const threeCategoriesWithDuplicate = await request(app)
+            .get("/products")
+            .query({ search: unique, categoryIds: [categoryId, secondCategoryId, thirdCategoryId, categoryId] });
+        expect(threeCategoriesWithDuplicate.status).toBe(200);
+        expect(threeCategoriesWithDuplicate.body.data).toHaveLength(4);
+        expect(new Set(threeCategoriesWithDuplicate.body.data.map((product: { id: string }) => product.id)).size).toBe(4);
+
+        const minimumOnly = await request(app).get("/products").query({ search: unique, minPrice: "200" });
+        expect(minimumOnly.body.data.map((product: { id: string }) => product.id).sort()).toEqual([ids.b200, ids.c300].sort());
+
+        const maximumOnly = await request(app).get("/products").query({ search: unique, maxPrice: "150" });
+        expect(maximumOnly.body.data.map((product: { id: string }) => product.id).sort()).toEqual([ids.a100, ids.b150].sort());
+
+        const combined = await request(app).get("/products").query({
+            search: unique,
+            categoryIds: [categoryId, secondCategoryId, thirdCategoryId],
+            minPrice: "150",
+            maxPrice: "300",
+        });
+        expect(combined.body.data.map((product: { id: string }) => product.id).sort()).toEqual([ids.b200, ids.c300, ids.b150].sort());
+
+        const pagedQuery = { search: unique, categoryIds: [categoryId, secondCategoryId], minPrice: "100", maxPrice: "200", sort: "price_asc", limit: 2 };
+        const pageOne = await request(app).get("/products").query({ ...pagedQuery, page: 1 });
+        const pageTwo = await request(app).get("/products").query({ ...pagedQuery, page: 2 });
+        expect(pageOne.body.meta).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
+        expect(pageTwo.body.meta).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+        expect([...pageOne.body.data, ...pageTwo.body.data].map((product: { id: string }) => product.id)).toEqual([ids.a100, ids.b150, ids.b200]);
+
+        const ascending = await request(app).get("/products").query({ search: unique, sort: "price_asc" });
+        const descending = await request(app).get("/products").query({ search: unique, sort: "price_desc" });
+        const newest = await request(app).get("/products").query({ search: unique, sort: "newest" });
+        expect(ascending.body.data.map((product: { price: string }) => Number(product.price))).toEqual([100, 150, 200, 300]);
+        expect(descending.body.data.map((product: { price: string }) => Number(product.price))).toEqual([300, 200, 150, 100]);
+        const newestDates = newest.body.data.map((product: { createdAt: string }) => Date.parse(product.createdAt));
+        expect(newestDates).toEqual([...newestDates].sort((first, second) => second - first));
+
+        const invalidCategory = await request(app).get("/products").query({ categoryIds: ["not-a-uuid"] });
+        expect(invalidCategory.status).toBe(400);
+        const invalidRange = await request(app).get("/products").query({ minPrice: "201", maxPrice: "200" });
+        expect(invalidRange.status).toBe(400);
     });
 
     it("makes products public only while they are published and active", async () => {
