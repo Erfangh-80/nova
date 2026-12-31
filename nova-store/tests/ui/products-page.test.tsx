@@ -95,6 +95,28 @@ describe("product listing server page", () => {
         expect(markup).toContain("value=\"۲۰۰٬۰۰۰\"");
     });
 
+    it("canonicalizes decimal URL prices to the displayed integer Toman values before requesting the API", async () => {
+        setupApi();
+        const markup = renderToStaticMarkup(<QueryProvider>{await ProductsPage({
+            searchParams: Promise.resolve({
+                minPrice: "123456.49",
+                maxPrice: "500000.50",
+                sort: "newest",
+            }),
+        })}</QueryProvider>);
+
+        expect(mocks.getProductListing).toHaveBeenCalledWith({
+            page: 1,
+            limit: 20,
+            sort: "newest",
+            minPrice: "123456",
+            maxPrice: "500001",
+            includePriceBounds: true,
+        });
+        expect(markup).toContain("value=\"۱۲۳٬۴۵۶\"");
+        expect(markup).toContain("value=\"۵۰۰٬۰۰۱\"");
+    });
+
     it("restores repeated category and price filters from a shareable URL without duplicates", async () => {
         setupApi();
         const secondCategoryId = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f";

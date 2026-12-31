@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { ProductFilterSidebar } from "@/features/products/components/product-filter-sidebar";
+import { ProductSearchForm } from "@/features/products/components/product-search-form";
 import { ProductSortControl } from "@/features/products/components/product-sort-control";
 import { ProductCard } from "@/features/products/components/product-card";
 import type { ProductListFilters, ProductPriceBounds } from "@/features/products/types/product-list-filters";
@@ -75,32 +76,8 @@ export function ProductsView({
                         </h1>
                     </div>
 
-                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                        <form action="/products" method="get" className="flex min-w-0 gap-2">
-                            {filters.categoryIds.map((categoryId) => (
-                                <input key={categoryId} type="hidden" name="categoryIds" value={categoryId} />
-                            ))}
-                            {filters.minPrice !== undefined ? <input type="hidden" name="minPrice" value={filters.minPrice} /> : null}
-                            {filters.maxPrice !== undefined ? <input type="hidden" name="maxPrice" value={filters.maxPrice} /> : null}
-                            <input type="hidden" name="sort" value={filters.sort} />
-                            <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-                                <span className="sr-only">جست‌وجوی محصولات</span>
-                                <Search aria-hidden="true" className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                                <input
-                                    name="search"
-                                    type="search"
-                                    maxLength={100}
-                                    defaultValue={filters.search}
-                                    placeholder="نام محصول را جست‌وجو کنید"
-                                    className="h-11 w-full rounded-xl border border-input bg-background pr-10 pl-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
-                                />
-                            </label>
-                            <button type="submit" className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">
-                                جست‌وجو
-                            </button>
-                        </form>
-
-                        <ProductSortControl filters={filters} />
+                    <div className="w-full xl:w-auto">
+                        <ProductSearchForm key={filters.search ?? ""} filters={filters} />
                     </div>
                 </header>
 
@@ -113,29 +90,32 @@ export function ProductsView({
                     />
 
                     <section aria-label="فهرست محصولات" className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-                            <p className="text-sm text-muted-foreground">
-                                <span className="font-bold text-foreground">
-                                    {(meta?.total ?? products.length).toLocaleString("fa-IR")}
-                                </span>{" "}
-                                محصول
-                                {activeFilterCount > 0 ? <span className="mr-2 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">{activeFilterCount.toLocaleString("fa-IR")} فیلتر فعال</span> : null}
-                            </p>
-                            {hasActiveFilters ? (
-                                <Link
-                                    href={buildProductListHref(filters, {
-                                        search: null,
-                                        categoryIds: null,
-                                        minPrice: null,
-                                        maxPrice: null,
-                                        sort: "newest",
-                                        page: 1,
-                                    })}
-                                    className="text-xs font-semibold text-primary transition hover:underline"
-                                >
-                                    پاک‌کردن همهٔ فیلترها
-                                </Link>
-                            ) : null}
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                                <p className="text-sm text-muted-foreground">
+                                    <span className="font-bold text-foreground">
+                                        {(meta?.total ?? products.length).toLocaleString("fa-IR")}
+                                    </span>{" "}
+                                    محصول
+                                    {activeFilterCount > 0 ? <span className="mr-2 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">{activeFilterCount.toLocaleString("fa-IR")} فیلتر فعال</span> : null}
+                                </p>
+                                {hasActiveFilters ? (
+                                    <Link
+                                        href={buildProductListHref(filters, {
+                                            search: null,
+                                            categoryIds: null,
+                                            minPrice: null,
+                                            maxPrice: null,
+                                            sort: "newest",
+                                            page: 1,
+                                        })}
+                                        className="text-xs font-semibold text-primary transition hover:underline"
+                                    >
+                                        پاک‌کردن همهٔ فیلترها
+                                    </Link>
+                                ) : null}
+                            </div>
+                            <ProductSortControl filters={filters} />
                         </div>
 
                         {hasActiveFilters ? (

@@ -4,9 +4,9 @@ import { ProductsView } from "@/features/products/components/products-view";
 import type { ProductListFilters } from "@/features/products/types/product-list-filters";
 import { getProductListing, getPublicCategories } from "@/lib/api/server/catalog";
 import {
-    compareProductPrices,
     parseProductPrice,
     parseProductSort,
+    toIntegerToman,
 } from "@/features/products/utils/product-list-query";
 
 export const metadata: Metadata = {
@@ -43,9 +43,11 @@ export default async function ProductsPage({ searchParams }: Props) {
     const params = await searchParams;
     const search = parseSearch(firstValue(params.search));
     const categoryIds = parseCategoryIds(params.categoryIds, params.categoryId);
-    let minPrice = parseProductPrice(firstValue(params.minPrice));
-    let maxPrice = parseProductPrice(firstValue(params.maxPrice));
-    if (minPrice && maxPrice && compareProductPrices(minPrice, maxPrice) > 0) {
+    const minPriceInput = parseProductPrice(firstValue(params.minPrice));
+    const maxPriceInput = parseProductPrice(firstValue(params.maxPrice));
+    let minPrice = minPriceInput ? toIntegerToman(minPriceInput) : undefined;
+    let maxPrice = maxPriceInput ? toIntegerToman(maxPriceInput) : undefined;
+    if (minPrice && maxPrice && BigInt(minPrice) > BigInt(maxPrice)) {
         minPrice = undefined;
         maxPrice = undefined;
     }
