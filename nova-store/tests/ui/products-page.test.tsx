@@ -45,6 +45,8 @@ const product = {
 } satisfies ApiSchemas["Product"];
 
 function setupApi() {
+    mocks.getProductListing.mockClear();
+    mocks.getPublicCategories.mockClear();
     mocks.getProductListing.mockResolvedValue({
         data: [product],
         meta: { page: 3, limit: 20, total: 1, totalPages: 1 },
@@ -63,6 +65,8 @@ describe("product listing server page", () => {
                 search: "  kettle  ",
                 categoryId: category.id,
                 sort: "price_asc",
+                minPrice: "100000",
+                maxPrice: "200000",
                 page: "3",
             }),
         })}</QueryProvider>);
@@ -72,12 +76,37 @@ describe("product listing server page", () => {
             limit: 20,
             sort: "price_asc",
             search: "kettle",
-            categoryId: category.id,
+            categoryIds: [category.id],
+            minPrice: "100000",
+            maxPrice: "200000",
         });
         expect(mocks.getPublicCategories).toHaveBeenCalledWith({ page: 1, limit: 100, sort: "name_asc" });
         expect(markup).toContain("value=\"kettle\"");
         expect(markup).toContain("دسته: خانه و آشپزخانه");
         expect(markup).toContain("aria-label=\"فیلترهای فعال\"");
+    });
+
+    it("restores repeated category and price filters from a shareable URL without duplicates", async () => {
+        setupApi();
+        const secondCategoryId = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f";
+        await ProductsPage({
+            searchParams: Promise.resolve({
+                categoryIds: [category.id, category.id, secondCategoryId],
+                minPrice: "125000",
+                maxPrice: "250000",
+                sort: "price_desc",
+                page: "2",
+            }),
+        });
+
+        expect(mocks.getProductListing).toHaveBeenCalledWith({
+            page: 2,
+            limit: 20,
+            sort: "price_desc",
+            categoryIds: [category.id, secondCategoryId],
+            minPrice: "125000",
+            maxPrice: "250000",
+        });
     });
 
     it("ignores unsupported sort and malformed filters instead of forwarding them", async () => {

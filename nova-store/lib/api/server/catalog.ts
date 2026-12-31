@@ -11,7 +11,11 @@ export type PublicProductQuery = {
     limit: number;
     sort: ProductSort;
     search?: string;
+    /** Legacy single-category parameter; listing filters should prefer categoryIds. */
     categoryId?: string;
+    categoryIds?: string[];
+    minPrice?: string;
+    maxPrice?: string;
 };
 
 export type PublicCategoryQuery = {

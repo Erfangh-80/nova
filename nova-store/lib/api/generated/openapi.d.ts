@@ -393,7 +393,7 @@ export interface paths {
         };
         /**
          * List published products
-         * @description Public paginated listing. The controller always forces status PUBLISHED and isActive true; draft and inactive products are never returned. The query schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
+         * @description Public paginated listing. Supports case-insensitive search, one legacy categoryId or repeated categoryIds (OR semantics), inclusive minPrice and maxPrice in Toman, and newest/ascending-price/descending-price sorting. Price filters are combined in the database query and minPrice may not exceed maxPrice. The controller always forces status PUBLISHED and isActive true; draft and inactive products are never returned. The query schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
          */
         get: operations["listProducts"];
         put?: never;
@@ -786,7 +786,7 @@ export interface paths {
         };
         /**
          * List products for administration
-         * @description Admin-only paginated listing. Unlike GET /products, this endpoint does not force publication or active-state filters. Omit status and isActive to include all publication states and active/inactive products. Search matches product name or description; category, sort, page, and limit are optional.
+         * @description Admin-only paginated listing. Unlike GET /products, this endpoint does not force publication or active-state filters. Omit status and isActive to include all publication states and active/inactive products. Search matches product name or description. Supports a legacy categoryId or repeated categoryIds, inclusive minPrice/maxPrice in Toman, sort, page, and limit.
          */
         get: operations["listAdminProducts"];
         put?: never;
@@ -1723,6 +1723,12 @@ export interface components {
         CartProductIdPathParam: string;
         /** @description Order UUID validated by Zod before the handler runs. */
         OrderIdPathParam: string;
+        /** @description Repeat this parameter to select multiple categories. Products matching at least one category are returned (OR semantics); duplicate IDs do not duplicate products. A single value may be sent without repetition. */
+        ProductCategoryIdsParam: string[];
+        /** @description Inclusive minimum product price in Toman. Up to 12 integer digits and 2 decimals. */
+        ProductMinPriceParam: string;
+        /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
+        ProductMaxPriceParam: string;
         /** @description Optional product publication status filter. Omit to include drafts and published products. */
         ProductStatusFilterParam: components["schemas"]["ProductStatus"];
         /** @description Optional active-state filter. Omit to include active and inactive products. */
@@ -2634,6 +2640,12 @@ export interface operations {
                 search?: components["parameters"]["SearchParam"];
                 /** @description Filter products by category UUID. */
                 categoryId?: components["parameters"]["ProductCategoryIdParam"];
+                /** @description Repeat this parameter to select multiple categories. Products matching at least one category are returned (OR semantics); duplicate IDs do not duplicate products. A single value may be sent without repetition. */
+                categoryIds?: components["parameters"]["ProductCategoryIdsParam"];
+                /** @description Inclusive minimum product price in Toman. Up to 12 integer digits and 2 decimals. */
+                minPrice?: components["parameters"]["ProductMinPriceParam"];
+                /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
+                maxPrice?: components["parameters"]["ProductMaxPriceParam"];
                 /** @description Sort order. Defaults to newest. */
                 sort?: components["parameters"]["ProductSortParam"];
             };
@@ -3721,6 +3733,12 @@ export interface operations {
                 search?: components["parameters"]["SearchParam"];
                 /** @description Filter products by category UUID. */
                 categoryId?: components["parameters"]["ProductCategoryIdParam"];
+                /** @description Repeat this parameter to select multiple categories. Products matching at least one category are returned (OR semantics); duplicate IDs do not duplicate products. A single value may be sent without repetition. */
+                categoryIds?: components["parameters"]["ProductCategoryIdsParam"];
+                /** @description Inclusive minimum product price in Toman. Up to 12 integer digits and 2 decimals. */
+                minPrice?: components["parameters"]["ProductMinPriceParam"];
+                /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
+                maxPrice?: components["parameters"]["ProductMaxPriceParam"];
                 /** @description Sort order. Defaults to newest. */
                 sort?: components["parameters"]["ProductSortParam"];
                 /** @description Optional product publication status filter. Omit to include drafts and published products. */

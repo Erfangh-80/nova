@@ -13,6 +13,9 @@ import { ProductsView } from "@/features/products/components/products-view";
 import type { ProductListFilters } from "@/features/products/types/product-list-filters";
 import {
     buildProductListHref,
+    compareProductPrices,
+    normalizePriceInput,
+    parseProductPrice,
     parseProductSort,
 } from "@/features/products/utils/product-list-query";
 import type { ApiSchemas } from "@/lib/api/types";
@@ -54,7 +57,9 @@ const product = {
 
 const activeFilters: ProductListFilters = {
     search: "کتری",
-    categoryId: childCategory.id,
+    categoryIds: [childCategory.id, rootCategory.id],
+    minPrice: "100000",
+    maxPrice: "500000",
     sort: "price_desc",
     page: 3,
 };
@@ -64,40 +69,60 @@ function renderWithQueryProvider(element: ReactNode) {
 }
 
 describe("product browsing filters and detail presentation", () => {
-    it("preserves combined search, category, and sort state as filters change", () => {
-        const removeCategory = new URL(
-            buildProductListHref(activeFilters, { categoryId: null, page: 1 }),
+    it("preserves repeated categories, price range, search, sort, and resets pagination on every filter change", () => {
+        const removeOneCategory = new URL(
+            buildProductListHref(activeFilters, { categoryIds: [rootCategory.id], page: 1 }),
             "https://nova.test",
         );
-        expect(removeCategory.searchParams.get("search")).toBe("کتری");
-        expect(removeCategory.searchParams.get("sort")).toBe("price_desc");
-        expect(removeCategory.searchParams.has("categoryId")).toBe(false);
-        expect(removeCategory.searchParams.has("page")).toBe(false);
+        expect(removeOneCategory.searchParams.getAll("categoryIds")).toEqual([rootCategory.id]);
+        expect(removeOneCategory.searchParams.get("minPrice")).toBe("100000");
+        expect(removeOneCategory.searchParams.get("maxPrice")).toBe("500000");
+        expect(removeOneCategory.searchParams.get("search")).toBe("کتری");
+        expect(removeOneCategory.searchParams.get("sort")).toBe("price_desc");
+        expect(removeOneCategory.searchParams.has("page")).toBe(false);
 
         const removeSearch = new URL(
             buildProductListHref(activeFilters, { search: null, page: 1 }),
             "https://nova.test",
         );
-        expect(removeSearch.searchParams.get("categoryId")).toBe(childCategory.id);
-        expect(removeSearch.searchParams.get("sort")).toBe("price_desc");
+        expect(removeSearch.searchParams.getAll("categoryIds")).toEqual([childCategory.id, rootCategory.id]);
+        expect(removeSearch.searchParams.get("minPrice")).toBe("100000");
         expect(removeSearch.searchParams.has("search")).toBe(false);
+
+        const clearPrice = new URL(
+            buildProductListHref(activeFilters, { minPrice: null, maxPrice: null, page: 1 }),
+            "https://nova.test",
+        );
+        expect(clearPrice.searchParams.has("minPrice")).toBe(false);
+        expect(clearPrice.searchParams.has("maxPrice")).toBe(false);
+        expect(clearPrice.searchParams.getAll("categoryIds")).toHaveLength(2);
 
         const clearAll = new URL(
             buildProductListHref(activeFilters, {
                 search: null,
-                categoryId: null,
+                categoryIds: null,
+                minPrice: null,
+                maxPrice: null,
+                sort: "newest",
                 page: 1,
             }),
             "https://nova.test",
         );
-        expect([...clearAll.searchParams.entries()]).toEqual([["sort", "price_desc"]]);
+        expect([...clearAll.searchParams.entries()]).toEqual([]);
+
+        const applyThreeCategories = new URL(
+            buildProductListHref(activeFilters, { categoryIds: [childCategory.id, rootCategory.id, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"], page: 1 }),
+            "https://nova.test",
+        );
+        expect(applyThreeCategories.searchParams.getAll("categoryIds")).toHaveLength(3);
+        expect(applyThreeCategories.searchParams.get("minPrice")).toBe("100000");
 
         const applyNewSearch = new URL(
             buildProductListHref(activeFilters, { search: "samsung", page: 1 }),
             "https://nova.test",
         );
         expect(applyNewSearch.searchParams.get("search")).toBe("samsung");
-        expect(applyNewSearch.searchParams.get("categoryId")).toBe(childCategory.id);
+        expect(applyNewSearch.searchParams.getAll("categoryIds")).toEqual([childCategory.id, rootCategory.id]);
         expect(applyNewSearch.searchParams.get("sort")).toBe("price_desc");
         expect(applyNewSearch.searchParams.has("page")).toBe(false);
     });
@@ -113,10 +138,13 @@ describe("product browsing filters and detail presentation", () => {
         const searchForm = markup.match(/<form[^>]*action="\/products"[^>]*>([\s\S]*?)<\/form>/)?.[1];
 
         expect(searchForm).toContain("name=\"search\"");
+        expect(searchForm).toContain("name=\"categoryIds\"");
+        expect(searchForm).toContain("name=\"minPrice\"");
+        expect(searchForm).toContain("name=\"maxPrice\"");
         expect(searchForm).toContain("type=\"submit\"");
         expect((searchForm?.match(/<button/g) ?? []).length).toBe(1);
         expect(searchForm).toContain("جست‌وجو");
-        expect(markup).not.toContain("اعمال");
+        expect(searchForm).not.toContain("اعمال");
         expect(searchForm).not.toContain("name=\"page\"");
     });
 
@@ -125,6 +153,14 @@ describe("product browsing filters and detail presentation", () => {
         expect(parseProductSort("price_desc")).toBe("price_desc");
         expect(parseProductSort("popular")).toBe("newest");
         expect(parseProductSort(undefined)).toBe("newest");
+    });
+
+    it("normalizes Persian and grouped price input and compares decimal values exactly", () => {
+        expect(normalizePriceInput("۱۲۳٬۴۵۶٫۷۵")).toBe("123456.75");
+        expect(parseProductPrice("۱۲۳٬۴۵۶٫۷۵")).toBe("123456.75");
+        expect(parseProductPrice("12.345")).toBeUndefined();
+        expect(compareProductPrices("100.09", "100.10")).toBe(-1);
+        expect(compareProductPrices("100.10", "100.10")).toBe(0);
     });
 
     it("renders a sticky desktop category sidebar and an accessible mobile drawer", () => {
@@ -142,7 +178,9 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("لوازم آشپزخانه");
         expect(markup).toContain("aria-current=\"true\"");
         expect(markup).toContain("پاک‌کردن همهٔ فیلترها");
-        expect(markup).not.toContain("محدودهٔ قیمت");
+        expect(markup).toContain("محدودهٔ قیمت");
+        expect(markup).toContain("حداقل قیمت به تومان");
+        expect(markup).toContain("value=\"۱۰۰۰۰۰\"");
         expect(markup).not.toContain("فقط کالاهای موجود");
     });
 
@@ -159,9 +197,12 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("aria-label=\"فیلترهای فعال\"");
         expect(markup).toContain("جست‌وجو: کتری");
         expect(markup).toContain("دسته: لوازم آشپزخانه");
+        expect(markup).toContain("دسته: خانه و آشپزخانه");
+        expect(markup).toContain("قیمت: ۱۰۰٬۰۰۰ تا ۵۰۰٬۰۰۰ تومان");
         expect(markup).toContain("پاک‌کردن همهٔ فیلترها");
-        expect(markup).toContain("href=\"/products?search=%DA%A9%D8%AA%D8%B1%DB%8C&amp;sort=price_desc\"");
-        expect(markup).toContain("href=\"/products?categoryId=");
+        expect(markup).toContain("href=\"/products?categoryIds=");
+        expect(markup).toContain("minPrice=100000");
+        expect(markup).toContain("maxPrice=500000");
     });
 
     it("presents only available product details and gracefully handles missing description", () => {

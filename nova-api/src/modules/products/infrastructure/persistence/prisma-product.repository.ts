@@ -57,8 +57,17 @@ export function createPrismaProductRepository(prisma: PrismaClient): ProductRepo
             return product ? toProduct(product) : null;
         },
         async list(query: ListProductsQuery): Promise<ListProductsResult> {
+            const categoryIds = [...new Set([
+                ...(query.categoryId ? [query.categoryId] : []),
+                ...(query.categoryIds ?? []),
+            ])];
+            const price = {
+                ...(query.minPrice !== undefined ? { gte: new Prisma.Decimal(query.minPrice) } : {}),
+                ...(query.maxPrice !== undefined ? { lte: new Prisma.Decimal(query.maxPrice) } : {}),
+            };
             const where: Prisma.ProductWhereInput = {
-                ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+                ...(categoryIds.length ? { categoryId: { in: categoryIds } } : {}),
+                ...(query.minPrice !== undefined || query.maxPrice !== undefined ? { price } : {}),
                 ...(query.status ? { status: query.status } : {}),
                 ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
                 ...(query.search ? { OR: [{ name: { contains: query.search, mode: "insensitive" } }, { description: { contains: query.search, mode: "insensitive" } }] } : {}),
