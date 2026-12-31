@@ -11,6 +11,11 @@ export interface ProductListFilters {
     page: number;
 }
 
+export type ProductPriceBounds = {
+    min: string;
+    max: string;
+};
+
 export type ProductFilterChanges = {
     search?: string | null;
     categoryIds?: string[] | null;

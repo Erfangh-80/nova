@@ -14,6 +14,7 @@ import type { ProductListFilters } from "@/features/products/types/product-list-
 import {
     buildProductListHref,
     compareProductPrices,
+    getProductPriceBounds,
     normalizePriceInput,
     parseProductPrice,
     parseProductSort,
@@ -161,6 +162,7 @@ describe("product browsing filters and detail presentation", () => {
         expect(parseProductPrice("12.345")).toBeUndefined();
         expect(compareProductPrices("100.09", "100.10")).toBe(-1);
         expect(compareProductPrices("100.10", "100.10")).toBe(0);
+        expect(getProductPriceBounds(["100000", "250000", "125000"])).toEqual({ min: "100000", max: "250000" });
     });
 
     it("renders a sticky desktop category sidebar and an accessible mobile drawer", () => {
@@ -176,11 +178,15 @@ describe("product browsing filters and detail presentation", () => {
         expect(markup).toContain("aria-controls=\"product-filter-dialog\"");
         expect(markup).toContain("id=\"product-filter-dialog\"");
         expect(markup).toContain("لوازم آشپزخانه");
-        expect(markup).toContain("aria-current=\"true\"");
+        expect(markup).toContain("type=\"checkbox\"");
+        expect(markup).toContain("checked=\"\"");
         expect(markup).toContain("پاک‌کردن همهٔ فیلترها");
-        expect(markup).toContain("محدودهٔ قیمت");
+        expect(markup).toContain("محدوده قیمت");
         expect(markup).toContain("حداقل قیمت به تومان");
-        expect(markup).toContain("value=\"۱۰۰۰۰۰\"");
+        expect(markup).toContain("value=\"۱۰۰٬۰۰۰\"");
+        expect(markup).toContain("type=\"range\"");
+        expect(markup).toContain("var(--filter-range-active)");
+        expect(markup).toContain("type=\"checkbox\"");
         expect(markup).not.toContain("فقط کالاهای موجود");
     });
 

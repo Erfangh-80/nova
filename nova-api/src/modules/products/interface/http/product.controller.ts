@@ -184,6 +184,7 @@ export function createProductController(
                         total: result.total,
                         totalPages: result.totalPages,
                     },
+                    ...(result.priceBounds ? { priceBounds: result.priceBounds } : {}),
                 });
             } catch (error) {
                 next(error);

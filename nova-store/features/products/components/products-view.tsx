@@ -4,10 +4,11 @@ import { Search, X } from "lucide-react";
 import { ProductFilterSidebar } from "@/features/products/components/product-filter-sidebar";
 import { ProductSortControl } from "@/features/products/components/product-sort-control";
 import { ProductCard } from "@/features/products/components/product-card";
-import type { ProductListFilters } from "@/features/products/types/product-list-filters";
+import type { ProductListFilters, ProductPriceBounds } from "@/features/products/types/product-list-filters";
 import {
     buildProductListHref,
     getActiveProductFilterCount,
+    getProductPriceBounds,
     hasActiveProductFilters,
 } from "@/features/products/utils/product-list-query";
 import { formatPrice } from "@/features/products/utils/format-price";
@@ -20,6 +21,7 @@ type PaginationMeta = ApiSchemas["PaginationMeta"];
 export function ProductsView({
     products,
     meta,
+    priceBounds: suppliedPriceBounds,
     categories,
     categoryError,
     filters,
@@ -27,6 +29,7 @@ export function ProductsView({
 }: {
     products: Product[];
     meta?: PaginationMeta;
+    priceBounds?: ProductPriceBounds;
     categories: Category[];
     categoryError?: boolean;
     filters: ProductListFilters;
@@ -48,6 +51,7 @@ export function ProductsView({
                 ? `تا ${formatPrice(maxPrice)} تومان`
                 : "";
     const totalPages = meta?.totalPages ?? 0;
+    const priceBounds = suppliedPriceBounds ?? getProductPriceBounds(products.map((product) => product.price));
 
     function pageHref(page: number): string {
         return buildProductListHref(filters, { page });
@@ -104,6 +108,7 @@ export function ProductsView({
                         categories={categories}
                         categoryError={categoryError}
                         filters={filters}
+                        priceBounds={priceBounds}
                     />
 
                     <section aria-label="فهرست محصولات" className="min-w-0 flex-1">

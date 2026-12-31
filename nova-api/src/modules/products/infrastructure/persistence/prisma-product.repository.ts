@@ -65,19 +65,37 @@ export function createPrismaProductRepository(prisma: PrismaClient): ProductRepo
                 ...(query.minPrice !== undefined ? { gte: new Prisma.Decimal(query.minPrice) } : {}),
                 ...(query.maxPrice !== undefined ? { lte: new Prisma.Decimal(query.maxPrice) } : {}),
             };
-            const where: Prisma.ProductWhereInput = {
+            const baseWhere: Prisma.ProductWhereInput = {
                 ...(categoryIds.length ? { categoryId: { in: categoryIds } } : {}),
-                ...(query.minPrice !== undefined || query.maxPrice !== undefined ? { price } : {}),
                 ...(query.status ? { status: query.status } : {}),
                 ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
                 ...(query.search ? { OR: [{ name: { contains: query.search, mode: "insensitive" } }, { description: { contains: query.search, mode: "insensitive" } }] } : {}),
             };
+            const where: Prisma.ProductWhereInput = {
+                ...baseWhere,
+                ...(query.minPrice !== undefined || query.maxPrice !== undefined ? { price } : {}),
+            };
             const orderBy: Prisma.ProductOrderByWithRelationInput = query.sort === "price_asc" ? { price: "asc" } : query.sort === "price_desc" ? { price: "desc" } : { createdAt: "desc" };
-            const [rows, total] = await Promise.all([
+            const [rows, total, aggregate] = await Promise.all([
                 prisma.product.findMany({ where, orderBy, skip: (query.page - 1) * query.limit, take: query.limit, include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] } } }),
                 prisma.product.count({ where }),
+                query.includePriceBounds
+                    ? prisma.product.aggregate({ where: baseWhere, _min: { price: true }, _max: { price: true } })
+                    : Promise.resolve(null),
             ]);
-            return { items: rows.map((row) => toProduct(row)), total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) };
+            const minimumPrice = aggregate?._min.price;
+            const maximumPrice = aggregate?._max.price;
+            const priceBounds = minimumPrice && maximumPrice
+                ? { minPrice: minimumPrice.toString(), maxPrice: maximumPrice.toString() }
+                : undefined;
+            return {
+                items: rows.map((row) => toProduct(row)),
+                total,
+                page: query.page,
+                limit: query.limit,
+                totalPages: Math.ceil(total / query.limit),
+                ...(priceBounds ? { priceBounds } : {}),
+            };
         },
         async update(id: string, data: UpdateProductData): Promise<UpdateProductResult> {
             try {

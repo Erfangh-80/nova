@@ -111,6 +111,7 @@ const productListFilters = {
     categoryIds: categoryIdsQuerySchema.optional(),
     minPrice: listPriceSchema.optional(),
     maxPrice: listPriceSchema.optional(),
+    includePriceBounds: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
     sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
 };
 

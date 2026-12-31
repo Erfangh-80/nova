@@ -426,6 +426,15 @@ describe("Products API", () => {
         });
         expect(combined.body.data.map((product: { id: string }) => product.id).sort()).toEqual([ids.b200, ids.c300, ids.b150].sort());
 
+        const withPriceBounds = await request(app).get("/products").query({
+            search: unique,
+            categoryIds: [categoryId, secondCategoryId, thirdCategoryId],
+            minPrice: "150",
+            maxPrice: "200",
+            includePriceBounds: true,
+        });
+        expect(withPriceBounds.body.priceBounds).toEqual({ minPrice: "100", maxPrice: "300" });
+
         const pagedQuery = { search: unique, categoryIds: [categoryId, secondCategoryId], minPrice: "100", maxPrice: "200", sort: "price_asc", limit: 2 };
         const pageOne = await request(app).get("/products").query({ ...pagedQuery, page: 1 });
         const pageTwo = await request(app).get("/products").query({ ...pagedQuery, page: 2 });

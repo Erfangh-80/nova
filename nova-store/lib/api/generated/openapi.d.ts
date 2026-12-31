@@ -393,7 +393,7 @@ export interface paths {
         };
         /**
          * List published products
-         * @description Public paginated listing. Supports case-insensitive search, one legacy categoryId or repeated categoryIds (OR semantics), inclusive minPrice and maxPrice in Toman, and newest/ascending-price/descending-price sorting. Price filters are combined in the database query and minPrice may not exceed maxPrice. The controller always forces status PUBLISHED and isActive true; draft and inactive products are never returned. The query schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
+         * @description Public paginated listing. Supports case-insensitive search, one legacy categoryId or repeated categoryIds (OR semantics), inclusive minPrice and maxPrice in Toman, and newest/ascending-price/descending-price sorting. Set includePriceBounds=true to return the matching result set's real minimum and maximum prices before price filters are applied. Price filters are combined in the database query and minPrice may not exceed maxPrice. The controller always forces status PUBLISHED and isActive true; draft and inactive products are never returned. The query schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
          */
         get: operations["listProducts"];
         put?: never;
@@ -786,7 +786,7 @@ export interface paths {
         };
         /**
          * List products for administration
-         * @description Admin-only paginated listing. Unlike GET /products, this endpoint does not force publication or active-state filters. Omit status and isActive to include all publication states and active/inactive products. Search matches product name or description. Supports a legacy categoryId or repeated categoryIds, inclusive minPrice/maxPrice in Toman, sort, page, and limit.
+         * @description Admin-only paginated listing. Unlike GET /products, this endpoint does not force publication or active-state filters. Omit status and isActive to include all publication states and active/inactive products. Search matches product name or description. Supports a legacy categoryId or repeated categoryIds, inclusive minPrice/maxPrice in Toman, sort, page, and limit. Set includePriceBounds=true to include matching min/max prices before price filters are applied.
          */
         get: operations["listAdminProducts"];
         put?: never;
@@ -1336,6 +1336,7 @@ export interface components {
         ProductListResponse: {
             data: components["schemas"]["Product"][];
             meta: components["schemas"]["PaginationMeta"];
+            priceBounds?: components["schemas"]["ProductPriceBounds"];
         };
         ProductDeletedResponse: {
             data: {
@@ -1531,6 +1532,18 @@ export interface components {
         };
         /** @description Trimmed, lowercased before storage. Allows Unicode letters and numbers separated by single hyphens. */
         CategorySlug: string;
+        ProductPriceBounds: {
+            /**
+             * @description Lowest price in the matching result set before price filters are applied.
+             * @example 100000
+             */
+            minPrice: string;
+            /**
+             * @description Highest price in the matching result set before price filters are applied.
+             * @example 500000
+             */
+            maxPrice: string;
+        };
         /** @description Accepts a string or number. The value is converted with String(value).trim() and must match ^\d{1,12}(?:\.\d{1,2})?$ with a numeric value greater than 0. String values are shown with the exact pattern; number values are converted to strings before the same check. */
         ProductPriceInput: string | number;
         CartProduct: {
@@ -1729,6 +1742,8 @@ export interface components {
         ProductMinPriceParam: string;
         /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
         ProductMaxPriceParam: string;
+        /** @description Return minimum and maximum prices for the matching category/search result set, ignoring minPrice and maxPrice filters. Defaults to false. */
+        ProductIncludePriceBoundsParam: boolean;
         /** @description Optional product publication status filter. Omit to include drafts and published products. */
         ProductStatusFilterParam: components["schemas"]["ProductStatus"];
         /** @description Optional active-state filter. Omit to include active and inactive products. */
@@ -2646,6 +2661,8 @@ export interface operations {
                 minPrice?: components["parameters"]["ProductMinPriceParam"];
                 /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
                 maxPrice?: components["parameters"]["ProductMaxPriceParam"];
+                /** @description Return minimum and maximum prices for the matching category/search result set, ignoring minPrice and maxPrice filters. Defaults to false. */
+                includePriceBounds?: components["parameters"]["ProductIncludePriceBoundsParam"];
                 /** @description Sort order. Defaults to newest. */
                 sort?: components["parameters"]["ProductSortParam"];
             };
@@ -3739,6 +3756,8 @@ export interface operations {
                 minPrice?: components["parameters"]["ProductMinPriceParam"];
                 /** @description Inclusive maximum product price in Toman. Up to 12 integer digits and 2 decimals. */
                 maxPrice?: components["parameters"]["ProductMaxPriceParam"];
+                /** @description Return minimum and maximum prices for the matching category/search result set, ignoring minPrice and maxPrice filters. Defaults to false. */
+                includePriceBounds?: components["parameters"]["ProductIncludePriceBoundsParam"];
                 /** @description Sort order. Defaults to newest. */
                 sort?: components["parameters"]["ProductSortParam"];
                 /** @description Optional product publication status filter. Omit to include drafts and published products. */

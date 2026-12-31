@@ -19,6 +19,12 @@ describe("public product listing filters", () => {
         expect(listProductsQuerySchema.parse({ minPrice: "0", maxPrice: "100.50" })).toMatchObject({ minPrice: "0", maxPrice: "100.50" });
     });
 
+    it("allows explicitly requesting price bounds without changing filter validation", () => {
+        expect(listProductsQuerySchema.parse({ includePriceBounds: "true" }).includePriceBounds).toBe(true);
+        expect(listProductsQuerySchema.parse({ includePriceBounds: "false" }).includePriceBounds).toBe(false);
+        expect(listProductsQuerySchema.safeParse({ includePriceBounds: "yes" }).success).toBe(false);
+    });
+
     it("keeps filters strict so unrecognized listing parameters are rejected", () => {
         expect(listProductsQuerySchema.safeParse({ minPrice: "100", isNew: "true" }).success).toBe(false);
     });
