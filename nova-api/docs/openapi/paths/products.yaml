@@ -8,7 +8,9 @@ products:
       Public paginated listing. Supports case-insensitive search, one legacy
       categoryId or repeated categoryIds (OR semantics), inclusive minPrice and
       maxPrice in Toman, and newest/ascending-price/descending-price sorting.
-      Price filters are combined in the database query and minPrice may not
+      Set includePriceBounds=true to return the matching result set's real
+      minimum and maximum prices before price filters are applied. Price filters
+      are combined in the database query and minPrice may not
       exceed maxPrice. The controller always forces status PUBLISHED and
       isActive true; draft and inactive products are never returned. The query
       schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
@@ -21,6 +23,7 @@ products:
       - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdsParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductMinPriceParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductMaxPriceParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductIncludePriceBoundsParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductSortParam"
     responses:
       '200':

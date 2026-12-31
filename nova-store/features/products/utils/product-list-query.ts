@@ -2,6 +2,7 @@ import type {
     ProductListFilters,
     ProductFilterChanges,
     ProductSort,
+    ProductPriceBounds,
 } from "@/features/products/types/product-list-filters";
 
 const PRODUCT_SORTS: readonly ProductSort[] = [
@@ -30,6 +31,18 @@ export function parseProductPrice(value: unknown): string | undefined {
     if (typeof value !== "string") return undefined;
     const normalized = normalizePriceInput(value);
     return PRICE_PATTERN.test(normalized) ? normalized : undefined;
+}
+
+export function getProductPriceBounds(prices: readonly string[]): ProductPriceBounds | undefined {
+    const validPrices = prices.filter((price) => PRICE_PATTERN.test(price));
+    if (validPrices.length === 0) return undefined;
+    return validPrices.reduce<ProductPriceBounds>(
+        (bounds, price) => ({
+            min: compareProductPrices(price, bounds.min) < 0 ? price : bounds.min,
+            max: compareProductPrices(price, bounds.max) > 0 ? price : bounds.max,
+        }),
+        { min: validPrices[0], max: validPrices[0] },
+    );
 }
 
 export function compareProductPrices(first: string, second: string): number {

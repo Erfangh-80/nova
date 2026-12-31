@@ -416,6 +416,15 @@ parameters:
       pattern: '^\d{1,12}(?:\.\d{1,2})?$'
       example: "500000"
 
+  ProductIncludePriceBoundsParam:
+    name: includePriceBounds
+    in: query
+    required: false
+    description: Return minimum and maximum prices for the matching category/search result set, ignoring minPrice and maxPrice filters. Defaults to false.
+    schema:
+      type: boolean
+      default: false
+
   ProductSortParam:
     name: sort
     in: query

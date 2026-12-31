@@ -11,6 +11,8 @@ adminProducts:
       include all publication states and active/inactive products. Search matches
       product name or description. Supports a legacy categoryId or repeated
       categoryIds, inclusive minPrice/maxPrice in Toman, sort, page, and limit.
+      Set includePriceBounds=true to include matching min/max prices before
+      price filters are applied.
     security:
       - bearerAuth: []
     parameters:
@@ -21,6 +23,7 @@ adminProducts:
       - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdsParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductMinPriceParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductMaxPriceParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductIncludePriceBoundsParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductSortParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductStatusFilterParam"
       - $ref: "../schemas/common.yaml#/parameters/ProductActiveFilterParam"

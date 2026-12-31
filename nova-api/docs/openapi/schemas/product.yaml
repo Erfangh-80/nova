@@ -166,6 +166,22 @@ ProductResponse:
     data:
       $ref: "#/Product"
 
+ProductPriceBounds:
+  type: object
+  required:
+    - minPrice
+    - maxPrice
+  additionalProperties: false
+  properties:
+    minPrice:
+      type: string
+      description: Lowest price in the matching result set before price filters are applied.
+      example: "100000"
+    maxPrice:
+      type: string
+      description: Highest price in the matching result set before price filters are applied.
+      example: "500000"
+
 ProductListResponse:
   type: object
   required:
@@ -179,6 +195,8 @@ ProductListResponse:
         $ref: "#/Product"
     meta:
       $ref: "./common.yaml#/PaginationMeta"
+    priceBounds:
+      $ref: "#/ProductPriceBounds"
 
 ProductDeletedResponse:
   type: object

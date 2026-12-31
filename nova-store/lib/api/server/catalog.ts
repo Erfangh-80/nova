@@ -16,6 +16,7 @@ export type PublicProductQuery = {
     categoryIds?: string[];
     minPrice?: string;
     maxPrice?: string;
+    includePriceBounds?: boolean;
 };
 
 export type PublicCategoryQuery = {

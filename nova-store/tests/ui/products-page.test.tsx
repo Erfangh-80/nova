@@ -50,6 +50,7 @@ function setupApi() {
     mocks.getProductListing.mockResolvedValue({
         data: [product],
         meta: { page: 3, limit: 20, total: 1, totalPages: 1 },
+        priceBounds: { minPrice: "50000", maxPrice: "9000000" },
     });
     mocks.getPublicCategories.mockResolvedValue({
         data: [category],
@@ -79,11 +80,14 @@ describe("product listing server page", () => {
             categoryIds: [category.id],
             minPrice: "100000",
             maxPrice: "200000",
+            includePriceBounds: true,
         });
         expect(mocks.getPublicCategories).toHaveBeenCalledWith({ page: 1, limit: 100, sort: "name_asc" });
         expect(markup).toContain("value=\"kettle\"");
         expect(markup).toContain("دسته: خانه و آشپزخانه");
         expect(markup).toContain("aria-label=\"فیلترهای فعال\"");
+        expect(markup).toContain("min=\"50000\"");
+        expect(markup).toContain("max=\"9000000\"");
     });
 
     it("restores repeated category and price filters from a shareable URL without duplicates", async () => {
@@ -106,6 +110,7 @@ describe("product listing server page", () => {
             categoryIds: [category.id, secondCategoryId],
             minPrice: "125000",
             maxPrice: "250000",
+            includePriceBounds: true,
         });
     });
 
@@ -120,7 +125,7 @@ describe("product listing server page", () => {
             }),
         })}</QueryProvider>);
 
-        expect(mocks.getProductListing).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest" });
+        expect(mocks.getProductListing).toHaveBeenCalledWith({ page: 1, limit: 20, sort: "newest", includePriceBounds: true });
         expect(markup).not.toContain("aria-label=\"فیلترهای فعال\"");
         expect(markup).not.toContain("x".repeat(101));
     });

@@ -63,6 +63,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             page: filters.page,
             limit: 20,
             sort: filters.sort,
+            includePriceBounds: true,
             ...(filters.search ? { search: filters.search } : {}),
             ...(filters.categoryIds.length ? { categoryIds: filters.categoryIds } : {}),
             ...(filters.minPrice !== undefined ? { minPrice: filters.minPrice } : {}),
@@ -78,6 +79,12 @@ export default async function ProductsPage({ searchParams }: Props) {
             categories={categoriesResult.status === "fulfilled" ? categoriesResult.value.data : []}
             categoryError={categoriesResult.status === "rejected"}
             filters={filters}
+            priceBounds={productsResult.status === "fulfilled" && productsResult.value.priceBounds
+                ? {
+                    min: productsResult.value.priceBounds.minPrice,
+                    max: productsResult.value.priceBounds.maxPrice,
+                }
+                : undefined}
             error={productsResult.status === "rejected"}
         />
     );

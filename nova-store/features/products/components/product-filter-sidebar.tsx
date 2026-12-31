@@ -3,10 +3,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Filter, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Filter, SlidersHorizontal, X } from "lucide-react";
 
 import type { ApiSchemas } from "@/lib/api/types";
-import type { ProductListFilters } from "@/features/products/types/product-list-filters";
+import type { ProductListFilters, ProductPriceBounds } from "@/features/products/types/product-list-filters";
 import {
     buildProductListHref,
     compareProductPrices,
@@ -21,6 +21,7 @@ type Props = {
     categories: Category[];
     filters: ProductListFilters;
     categoryError?: boolean;
+    priceBounds?: ProductPriceBounds;
 };
 
 function orderedCategories(categories: Category[]): Category[] {
@@ -43,40 +44,100 @@ function toPersianDigits(value: string): string {
     );
 }
 
+function formatPriceInput(value: string): string {
+    const normalized = normalizePriceInput(value);
+    if (!normalized) return "";
+    const [whole, fraction] = normalized.split(".");
+    const formattedWhole = Number(whole).toLocaleString("fa-IR");
+    return fraction === undefined
+        ? formattedWhole
+        : `${formattedWhole}٫${toPersianDigits(fraction)}`;
+}
+
+function sliderPrice(value: number): string {
+    return value.toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+}
+
 function PriceRangeFilter({
     filters,
+    priceBounds,
     idPrefix,
     onNavigate,
 }: {
     filters: ProductListFilters;
+    priceBounds?: ProductPriceBounds;
     idPrefix: "desktop" | "mobile";
     onNavigate?: () => void;
 }) {
     const router = useRouter();
     const [minValue, setMinValue] = useState(filters.minPrice ?? "");
     const [maxValue, setMaxValue] = useState(filters.maxPrice ?? "");
+    const [editingField, setEditingField] = useState<"min" | "max" | null>(null);
+    const [expanded, setExpanded] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const candidates = [priceBounds?.min, priceBounds?.max, filters.minPrice, filters.maxPrice, minValue, maxValue]
+        .filter((value): value is string => Boolean(value && parseProductPrice(value)));
+    const domainMin = candidates.length
+        ? Math.min(...candidates.map(Number))
+        : undefined;
+    const domainMax = candidates.length
+        ? Math.max(...candidates.map(Number))
+        : undefined;
+    const parsedMin = parseProductPrice(minValue);
+    const parsedMax = parseProductPrice(maxValue);
+    const activeMin = parsedMin ? Number(parsedMin) : domainMin;
+    const activeMax = parsedMax ? Number(parsedMax) : domainMax;
+    const hasSliderRange = domainMin !== undefined && domainMax !== undefined && domainMax > domainMin;
+    const minPercent = hasSliderRange && activeMin !== undefined
+        ? ((activeMin - domainMin) / (domainMax - domainMin)) * 100
+        : 0;
+    const maxPercent = hasSliderRange && activeMax !== undefined
+        ? ((activeMax - domainMin) / (domainMax - domainMin)) * 100
+        : 100;
+
+    function updateMin(value: string) {
+        const next = normalizePriceInput(value);
+        setMinValue(next);
+        setError(null);
+        const nextMin = parseProductPrice(next);
+        const currentMax = parseProductPrice(maxValue);
+        if (nextMin && currentMax && compareProductPrices(nextMin, currentMax) > 0) {
+            setMaxValue(nextMin);
+        }
+    }
+
+    function updateMax(value: string) {
+        const next = normalizePriceInput(value);
+        setMaxValue(next);
+        setError(null);
+        const nextMax = parseProductPrice(next);
+        const currentMin = parseProductPrice(minValue);
+        if (nextMax && currentMin && compareProductPrices(nextMax, currentMin) < 0) {
+            setMinValue(nextMax);
+        }
+    }
 
     function applyRange(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const min = normalizePriceInput(minValue);
         const max = normalizePriceInput(maxValue);
-        const parsedMin = min ? parseProductPrice(min) : undefined;
-        const parsedMax = max ? parseProductPrice(max) : undefined;
+        const nextMin = min ? parseProductPrice(min) : undefined;
+        const nextMax = max ? parseProductPrice(max) : undefined;
 
-        if ((min && !parsedMin) || (max && !parsedMax)) {
+        if ((min && !nextMin) || (max && !nextMax)) {
             setError("قیمت را با حداکثر دو رقم اعشار وارد کنید.");
             return;
         }
-        if (parsedMin && parsedMax && compareProductPrices(parsedMin, parsedMax) > 0) {
+        if (nextMin && nextMax && compareProductPrices(nextMin, nextMax) > 0) {
             setError("حداقل قیمت نباید از حداکثر قیمت بیشتر باشد.");
             return;
         }
 
         setError(null);
         router.push(buildProductListHref(filters, {
-            minPrice: parsedMin ?? null,
-            maxPrice: parsedMax ?? null,
+            minPrice: nextMin ?? null,
+            maxPrice: nextMax ?? null,
             page: 1,
         }));
         onNavigate?.();
@@ -94,55 +155,127 @@ function PriceRangeFilter({
         onNavigate?.();
     }
 
+    function updateFromSlider(which: "min" | "max", value: string) {
+        const exact = sliderPrice(Number(value));
+        if (which === "min") updateMin(exact);
+        else updateMax(exact);
+    }
+
     return (
-        <section aria-labelledby={`price-filter-title-${idPrefix}`}>
-            <div className="mb-3 flex items-center justify-between gap-2">
-                <h3 id={`price-filter-title-${idPrefix}`} className="text-sm font-bold">محدودهٔ قیمت</h3>
-                <span className="text-[11px] text-muted-foreground">تومان</span>
-            </div>
-            <form onSubmit={applyRange} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                    <label className="min-w-0 space-y-1">
-                        <span className="text-xs text-muted-foreground">حداقل</span>
-                        <input
-                            type="text"
-                            inputMode="decimal"
-                            maxLength={18}
-                            value={toPersianDigits(minValue)}
-                            onChange={(event) => setMinValue(normalizePriceInput(event.currentTarget.value))}
-                            aria-label="حداقل قیمت به تومان"
-                            aria-invalid={Boolean(error)}
-                            placeholder="بدون حداقل"
-                            className="h-10 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-sm tabular-nums outline-none focus:border-primary focus:ring-3 focus:ring-primary/15"
-                        />
-                    </label>
-                    <label className="min-w-0 space-y-1">
-                        <span className="text-xs text-muted-foreground">حداکثر</span>
-                        <input
-                            type="text"
-                            inputMode="decimal"
-                            maxLength={18}
-                            value={toPersianDigits(maxValue)}
-                            onChange={(event) => setMaxValue(normalizePriceInput(event.currentTarget.value))}
-                            aria-label="حداکثر قیمت به تومان"
-                            aria-invalid={Boolean(error)}
-                            placeholder="بدون حداکثر"
-                            className="h-10 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-sm tabular-nums outline-none focus:border-primary focus:ring-3 focus:ring-primary/15"
-                        />
-                    </label>
+        <section className="border-t border-border pt-4" aria-labelledby={`price-filter-title-${idPrefix}`}>
+            <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`price-filter-panel-${idPrefix}`}
+                onClick={() => setExpanded((current) => !current)}
+                className="flex min-h-9 w-full items-center justify-between gap-3 text-right"
+            >
+                <span className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+                    <span id={`price-filter-title-${idPrefix}`} className="text-sm font-bold">محدوده قیمت</span>
+                </span>
+                <ChevronDown aria-hidden="true" className={`size-4 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
+            </button>
+
+            {expanded ? (
+                <div id={`price-filter-panel-${idPrefix}`} className="mt-4 space-y-5">
+                    <form onSubmit={applyRange} className="space-y-3">
+                        {([
+                            { key: "min", label: "از", state: minValue, update: updateMin, aria: "حداقل قیمت به تومان" },
+                            { key: "max", label: "تا", state: maxValue, update: updateMax, aria: "حداکثر قیمت به تومان" },
+                        ] as const).map(({ key, label, state, update, aria }) => (
+                            <label key={key} className="flex min-h-12 items-center gap-2 border-b border-border px-1 focus-within:border-primary">
+                                <span className="w-5 shrink-0 text-xs text-muted-foreground">{label}</span>
+                                <input
+                                    id={`product-price-${key}-${idPrefix}`}
+                                    type="text"
+                                    inputMode="decimal"
+                                    maxLength={22}
+                                    value={editingField === key ? toPersianDigits(state) : formatPriceInput(state)}
+                                    onFocus={() => setEditingField(key)}
+                                    onBlur={() => setEditingField(null)}
+                                    onChange={(event) => update(event.currentTarget.value)}
+                                    aria-label={aria}
+                                    aria-invalid={Boolean(error)}
+                                    placeholder={key === "min" ? "بدون حداقل" : "بدون حداکثر"}
+                                    className="h-10 min-w-0 flex-1 border-0 bg-transparent text-right text-base font-bold tabular-nums text-foreground outline-none placeholder:text-xs placeholder:font-normal placeholder:text-muted-foreground"
+                                />
+                                <span className="shrink-0 text-[11px] text-muted-foreground">تومان</span>
+                            </label>
+                        ))}
+                        {error ? <p role="alert" className="text-xs leading-5 text-destructive">{error}</p> : null}
+
+                        <div className="space-y-2 pt-1">
+                            {hasSliderRange ? (
+                                <div
+                                    className="nova-price-range relative h-7 px-2"
+                                    role="group"
+                                    aria-label="انتخاب محدوده قیمت با کشیدن دستگیره‌ها"
+                                    dir="rtl"
+                                >
+                                    <div
+                                        aria-hidden="true"
+                                        className="absolute inset-x-2 top-1/2 h-1 -translate-y-1/2 rounded-full"
+                                        style={{
+                                            background: `linear-gradient(to left, var(--muted) 0%, var(--muted) ${minPercent}%, var(--filter-range-active) ${minPercent}%, var(--filter-range-active) ${maxPercent}%, var(--muted) ${maxPercent}%, var(--muted) 100%)`,
+                                        }}
+                                    />
+                                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-2 top-1/2 flex -translate-y-1/2 justify-between px-0.5">
+                                        {Array.from({ length: 7 }, (_, index) => (
+                                            <span key={index} className="h-1.5 w-px rounded-full bg-muted-foreground/40" />
+                                        ))}
+                                    </div>
+                                    <input
+                                        aria-label="دستگیره حداقل قیمت"
+                                        aria-valuetext={activeMin === undefined ? undefined : `${formatPriceInput(String(activeMin))} تومان`}
+                                        type="range"
+                                        min={domainMin}
+                                        max={activeMax ?? domainMax}
+                                        step="0.01"
+                                        value={activeMin ?? domainMin}
+                                        disabled={!hasSliderRange}
+                                        onChange={(event) => updateFromSlider("min", event.currentTarget.value)}
+                                        className="absolute inset-0"
+                                    />
+                                    <input
+                                        aria-label="دستگیره حداکثر قیمت"
+                                        aria-valuetext={activeMax === undefined ? undefined : `${formatPriceInput(String(activeMax))} تومان`}
+                                        type="range"
+                                        min={activeMin ?? domainMin}
+                                        max={domainMax}
+                                        step="0.01"
+                                        value={activeMax ?? domainMax}
+                                        disabled={!hasSliderRange}
+                                        onChange={(event) => updateFromSlider("max", event.currentTarget.value)}
+                                        className="absolute inset-0"
+                                    />
+                                </div>
+                            ) : (
+                                <p className="px-1 text-[11px] leading-5 text-muted-foreground">
+                                    {domainMin === undefined
+                                        ? "برای انتخاب بازه، ابتدا محصولات قابل فیلتر را بارگذاری کنید."
+                                        : "برای این نتایج بازهٔ قیمتی گسترده‌تری در دسترس نیست؛ قیمت را دستی وارد کنید."}
+                                </p>
+                            )}
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground" dir="rtl">
+                                <span>ارزان‌ترین</span>
+                                <span>گران‌ترین</span>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2 pt-1">
+                            <button type="submit" className="min-h-9 flex-1 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90">
+                                اعمال قیمت
+                            </button>
+                            {filters.minPrice !== undefined || filters.maxPrice !== undefined ? (
+                                <button type="button" onClick={clearRange} className="min-h-9 rounded-xl border border-border px-3 text-xs font-semibold text-muted-foreground transition hover:text-primary">
+                                    پاک‌کردن
+                                </button>
+                            ) : null}
+                        </div>
+                    </form>
                 </div>
-                {error ? <p role="alert" className="text-xs leading-5 text-destructive">{error}</p> : null}
-                <div className="flex gap-2">
-                    <button type="submit" className="min-h-9 flex-1 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90">
-                        اعمال قیمت
-                    </button>
-                    {filters.minPrice !== undefined || filters.maxPrice !== undefined ? (
-                        <button type="button" onClick={clearRange} className="min-h-9 rounded-xl border border-border px-3 text-xs font-semibold text-muted-foreground transition hover:text-primary">
-                            پاک‌کردن
-                        </button>
-                    ) : null}
-                </div>
-            </form>
+            ) : null}
         </section>
     );
 }
@@ -151,9 +284,11 @@ function CategoryFilterContent({
     categories,
     filters,
     categoryError,
+    priceBounds,
     onNavigate,
     idPrefix,
 }: Props & { onNavigate?: () => void; idPrefix: "desktop" | "mobile" }) {
+    const router = useRouter();
     const categoryList = orderedCategories(categories);
     const selectedCount = filters.categoryIds.length;
     const clearHref = buildProductListHref(filters, {
@@ -194,7 +329,7 @@ function CategoryFilterContent({
                             className={`flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition ${selectedCount === 0 ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted"}`}
                         >
                             <span>همهٔ دسته‌ها</span>
-                            {selectedCount === 0 ? <Check aria-hidden="true" className="size-4" /> : null}
+                            {selectedCount === 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
                         </Link>
 
                         {categoryList.map((category) => {
@@ -205,23 +340,35 @@ function CategoryFilterContent({
                             const isChild = Boolean(category.parentId);
 
                             return (
-                                <Link
+                                <label
                                     key={category.id}
-                                    href={buildProductListHref(filters, { categoryIds: nextCategoryIds, page: 1 })}
-                                    onClick={onNavigate}
-                                    aria-current={selected ? "true" : undefined}
-                                    className={`flex min-h-10 items-center justify-between gap-2 rounded-xl py-2 text-sm transition ${isChild ? "pr-6 pl-3" : "px-3 font-semibold"} ${selected ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted"}`}
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl py-2 text-sm transition ${isChild ? "pr-6 pl-3" : "px-3 font-semibold"} ${selected ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
                                 >
-                                    <span className="min-w-0 truncate">{category.name}</span>
-                                    {selected ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
-                                </Link>
+                                    <input
+                                        type="checkbox"
+                                        checked={selected}
+                                        aria-label={`انتخاب دسته ${category.name}`}
+                                        onChange={() => {
+                                            router.push(buildProductListHref(filters, { categoryIds: nextCategoryIds, page: 1 }));
+                                            onNavigate?.();
+                                        }}
+                                        className="size-4 shrink-0 cursor-pointer rounded border-2 border-border accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                    />
+                                    <span className="min-w-0 flex-1 truncate">{category.name}</span>
+                                </label>
                             );
                         })}
                     </nav>
                 )}
             </section>
 
-            <PriceRangeFilter key={`${filters.minPrice ?? ""}:${filters.maxPrice ?? ""}`} filters={filters} idPrefix={idPrefix} onNavigate={onNavigate} />
+            <PriceRangeFilter
+                key={`${filters.categoryIds.join("|")}:${filters.search ?? ""}:${filters.minPrice ?? ""}:${filters.maxPrice ?? ""}:${filters.sort}:${filters.page}`}
+                filters={filters}
+                priceBounds={priceBounds}
+                idPrefix={idPrefix}
+                onNavigate={onNavigate}
+            />
 
             {getActiveProductFilterCount(filters) > 0 ? (
                 <Link
@@ -236,7 +383,7 @@ function CategoryFilterContent({
     );
 }
 
-export function ProductFilterSidebar({ categories, filters, categoryError }: Props) {
+export function ProductFilterSidebar({ categories, filters, categoryError, priceBounds }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const activeCount = getActiveProductFilterCount(filters);
 
@@ -263,7 +410,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError }: Pro
                     <SlidersHorizontal aria-hidden="true" className="size-4 text-primary" />
                     <h2 className="text-sm font-bold">فیلترها</h2>
                 </div>
-                <CategoryFilterContent categories={categories} filters={filters} categoryError={categoryError} idPrefix="desktop" />
+                <CategoryFilterContent categories={categories} filters={filters} priceBounds={priceBounds} categoryError={categoryError} idPrefix="desktop" />
             </aside>
 
             <dialog
@@ -294,6 +441,7 @@ export function ProductFilterSidebar({ categories, filters, categoryError }: Pro
                         <CategoryFilterContent
                             categories={categories}
                             filters={filters}
+                            priceBounds={priceBounds}
                             categoryError={categoryError}
                             idPrefix="mobile"
                             onNavigate={() => dialogRef.current?.close()}

@@ -29,11 +29,19 @@ export interface ListProductsQuery {
     categoryIds?: string[];
     minPrice?: string;
     maxPrice?: string;
+    includePriceBounds?: boolean;
     status?: ProductStatus;
     isActive?: boolean;
     sort: "newest" | "price_asc" | "price_desc";
 }
-export interface ListProductsResult { items: Product[]; total: number; page: number; limit: number; totalPages: number; }
+export interface ListProductsResult {
+    items: Product[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    priceBounds?: { minPrice: string; maxPrice: string };
+}
 export type CreateProductResult =
     | { success: true; product: Product }
     | { success: false; reason: "SLUG_ALREADY_EXISTS" | "CATEGORY_NOT_FOUND" };
